@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Search, MapPin, ChevronRight, ChevronLeft, Quote } from 'lucide-react';
 import PropertyCard from '../components/property/PropertyCard';
+import { useCurrency } from '../context/CurrencyContext';
 
 // Hook to run intersection observer on sections
 function useScrollAnimation() {
@@ -41,6 +42,7 @@ function useScrollAnimation() {
 
 export default function Home() {
   const navigate = useNavigate();
+  const { currencyInfo } = useCurrency();
   const addToAnimateRefs = useScrollAnimation();
 
   // Search States
@@ -284,8 +286,14 @@ export default function Home() {
     const params = new URLSearchParams();
     if (searchLocation) params.append('search', searchLocation);
     if (searchType !== 'Any') params.append('type', searchType.toLowerCase());
-    if (searchMinPrice) params.append('minPrice', searchMinPrice);
-    if (searchMaxPrice) params.append('maxPrice', searchMaxPrice);
+    if (searchMinPrice) {
+      const minUSD = Math.round(Number(searchMinPrice) / currencyInfo.rate);
+      params.append('minPrice', String(minUSD));
+    }
+    if (searchMaxPrice) {
+      const maxUSD = Math.round(Number(searchMaxPrice) / currencyInfo.rate);
+      params.append('maxPrice', String(maxUSD));
+    }
     
     navigate(`/listings?${params.toString()}`);
   };
@@ -421,11 +429,13 @@ export default function Home() {
 
             {/* Field 3: Price Range */}
             <div style={{ flex: '1.5 1 200px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-dark)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Price Range</label>
+              <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-dark)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                Price Range ({currencyInfo.symbol} {currencyInfo.code})
+              </label>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <input 
                   type="number"
-                  placeholder="Min"
+                  placeholder={`Min (${currencyInfo.symbol})`}
                   value={searchMinPrice}
                   onChange={(e) => setSearchMinPrice(e.target.value)}
                   style={{
@@ -440,7 +450,7 @@ export default function Home() {
                 <span style={{ color: 'var(--text-muted)' }}>-</span>
                 <input 
                   type="number"
-                  placeholder="Max"
+                  placeholder={`Max (${currencyInfo.symbol})`}
                   value={searchMaxPrice}
                   onChange={(e) => setSearchMaxPrice(e.target.value)}
                   style={{

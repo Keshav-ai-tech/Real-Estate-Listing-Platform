@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Bed, Bath, Square } from 'lucide-react';
+import { useCurrency } from '../../context/CurrencyContext';
 
 export default function CompactPropertyCard({
   property,
@@ -10,6 +11,7 @@ export default function CompactPropertyCard({
   onMouseLeave,
   onClick
 }) {
+  const { formatPrice: formatCurrencyPrice } = useCurrency();
   const propId = property._id || property.id;
   const mainImage =
     (property.images && property.images[0]) ||
@@ -134,8 +136,7 @@ export default function CompactPropertyCard({
         {/* Price & Link */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
           <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--primary)' }}>
-            ${property.price ? property.price.toLocaleString() : 0}
-            {property.type === 'rent' && <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>/mo</span>}
+            {formatCurrencyPrice(property.price, property.type)}
           </span>
           <Link
             to={`/properties/${propId}`}

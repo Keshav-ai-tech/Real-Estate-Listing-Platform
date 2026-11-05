@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Link } from 'react-router-dom';
 import { Bed, Bath, Square, MapPin } from 'lucide-react';
+import { useCurrency } from '../../context/CurrencyContext';
 
 // Format compact price for map marker (e.g., $12.5M, $850K)
 function formatPriceCompact(price) {
@@ -32,15 +33,14 @@ function getCoords(property) {
 }
 
 // Custom Leaflet DivIcon for price label marker
-function createPriceIcon(price, isHovered, isSelected) {
-  const formattedPrice = formatPriceCompact(price);
+function createPriceIcon(formattedPrice, isHovered, isSelected) {
   return L.divIcon({
     className: 'custom-price-marker-wrapper',
     html: `<div class="map-price-badge ${isHovered ? 'is-hovered' : ''} ${isSelected ? 'is-selected' : ''}">
       <span>${formattedPrice}</span>
     </div>`,
-    iconSize: [64, 32],
-    iconAnchor: [32, 16],
+    iconSize: [72, 32],
+    iconAnchor: [36, 16],
     popupAnchor: [0, -20]
   });
 }
@@ -72,6 +72,7 @@ export default function ListingsMap({
   onSelectProperty,
   onHoverProperty
 }) {
+  const { formatPrice: formatCurrencyPrice, formatPriceCompact } = useCurrency();
   const defaultCenter = properties.length > 0 ? getCoords(properties[0]) : [34.0522, -118.2437];
 
   return (
@@ -102,7 +103,7 @@ export default function ListingsMap({
             <Marker
               key={propId}
               position={coords}
-              icon={createPriceIcon(property.price, isHovered, isSelected)}
+              icon={createPriceIcon(formatPriceCompact(property.price), isHovered, isSelected)}
               eventHandlers={{
                 click: () => onSelectProperty && onSelectProperty(propId),
                 mouseover: () => onHoverProperty && onHoverProperty(propId),
@@ -146,8 +147,7 @@ export default function ListingsMap({
 
                   <div style={{ padding: '4px 10px 10px 10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--primary)' }}>
-                      ${property.price ? property.price.toLocaleString() : 'N/A'}
-                      {property.type === 'rent' && <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>/mo</span>}
+                      {formatCurrencyPrice(property.price, property.type)}
                     </div>
 
                     <h4

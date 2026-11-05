@@ -1,11 +1,13 @@
-export default function formatPrice(price, type = 'sale') {
-  if (price === undefined || price === null) return '$0';
-  
-  const formatted = price.toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0
-  });
+import { formatPriceValue } from './currency';
 
-  return type === 'rent' ? `${formatted}/mo` : formatted;
+export default function formatPrice(price, type = 'sale', currencyCode = null) {
+  let code = currencyCode;
+  if (!code && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      code = localStorage.getItem('estate_currency');
+    } catch {
+      code = 'USD';
+    }
+  }
+  return formatPriceValue(price, type, code || 'USD');
 }

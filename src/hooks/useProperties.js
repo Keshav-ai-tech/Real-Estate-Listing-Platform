@@ -37,6 +37,12 @@ export default function useProperties(filters = {}) {
       if (currentFilters.bedrooms) {
         filtered = filtered.filter(p => p.bedrooms >= parseInt(currentFilters.bedrooms));
       }
+      if (currentFilters.minPrice) {
+        filtered = filtered.filter(p => p.price >= Number(currentFilters.minPrice));
+      }
+      if (currentFilters.maxPrice) {
+        filtered = filtered.filter(p => p.price <= Number(currentFilters.maxPrice));
+      }
       if (currentFilters.price && currentFilters.price.$gte) {
         filtered = filtered.filter(p => p.price >= currentFilters.price.$gte);
       }

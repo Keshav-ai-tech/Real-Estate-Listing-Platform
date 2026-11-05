@@ -19,6 +19,28 @@ exports.getProperties = async (req, res, next) => {
       delete req.query.city;
     }
 
+    // Map minPrice and maxPrice to price range
+    if (req.query.minPrice !== undefined || req.query.maxPrice !== undefined) {
+      req.query.price = req.query.price || {};
+      if (req.query.minPrice !== undefined && req.query.minPrice !== '') {
+        req.query.price.$gte = Number(req.query.minPrice);
+        delete req.query.minPrice;
+      }
+      if (req.query.maxPrice !== undefined && req.query.maxPrice !== '') {
+        req.query.price.$lte = Number(req.query.maxPrice);
+        delete req.query.maxPrice;
+      }
+    }
+
+    // Map bedrooms and bathrooms to $gte
+    if (req.query.bedrooms && req.query.bedrooms !== '') {
+      req.query.bedrooms = { $gte: Number(req.query.bedrooms) };
+    }
+    if (req.query.bathrooms && req.query.bathrooms !== '') {
+      const b = String(req.query.bathrooms).replace('+', '');
+      req.query.bathrooms = { $gte: Number(b) };
+    }
+
     // Determine if we need total count for pagination calculations
     const featuresForCount = new APIFeatures(Property.find(), req.query)
       .filter()

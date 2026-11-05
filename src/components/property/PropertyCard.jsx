@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Heart, MapPin, Bed, Bath, Square } from 'lucide-react';
 import { isPropertyFavorited, toggleFavorite } from '../../utils/favorites';
+import { useCurrency } from '../../context/CurrencyContext';
 
 export default function PropertyCard({ property, isFavorited: propIsFavorited, onFavoriteToggle }) {
   const navigate = useNavigate();
+  const { formatPrice: formatCurrencyPrice } = useCurrency();
   const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true' || Boolean(localStorage.getItem('token'));
   
   const propertyId = property?._id || property?.id;
@@ -240,8 +242,7 @@ export default function PropertyCard({ property, isFavorited: propIsFavorited, o
             fontWeight: 800,
             color: 'var(--primary)'
           }}>
-            ${price.toLocaleString()}
-            {type === 'rent' && <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-muted)' }}>/mo</span>}
+            {formatCurrencyPrice(price, type)}
           </span>
         </div>
       </div>

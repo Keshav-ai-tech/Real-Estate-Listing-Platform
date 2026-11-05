@@ -10,8 +10,8 @@ class APIFeatures {
     exclude.forEach(f => delete queryObj[f]);
 
     let queryStr = JSON.stringify(queryObj);
-    // Replace gte, gt, lte, lt operators with MongoDB equivalent $gte, $gt, $lte, $lt
-    queryStr = queryStr.replace(/\b(gte|gt|lte|lt)\b/g, m => `$${m}`);
+    // Replace gte, gt, lte, lt operators with MongoDB equivalent $gte, $gt, $lte, $lt (avoiding $$ duplication)
+    queryStr = queryStr.replace(/(?<!\$)\b(gte|gt|lte|lt)\b/g, m => `$${m}`);
 
     this.query = this.query.find(JSON.parse(queryStr));
     return this;

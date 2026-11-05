@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Menu, X, Home, Heart, User, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import CurrencySwitcher from '../common/CurrencySwitcher';
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -86,8 +87,9 @@ export default function Navbar() {
           <Link to="/contact" className="nav-link">CONTACT US</Link>
         </nav>
 
-        {/* Auth CTA or User Profile */}
-        <div style={{ display: 'none', alignItems: 'center' }} className="desktop-nav">
+        {/* Auth CTA or User Profile & Currency Switcher */}
+        <div style={{ display: 'none', alignItems: 'center', gap: '14px' }} className="desktop-nav">
+          <CurrencySwitcher />
           {isAuthenticated && currentUser ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <Link 
@@ -213,6 +215,10 @@ export default function Navbar() {
             </Link>
           )}
           <Link to="/contact" onClick={() => setIsOpen(false)} style={{ fontWeight: 600 }}>CONTACT US</Link>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 0' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>Currency:</span>
+            <CurrencySwitcher variant="compact" />
+          </div>
           <hr style={{ border: 'none', borderTop: '1px solid var(--border)' }} />
           
           {isAuthenticated && currentUser ? (

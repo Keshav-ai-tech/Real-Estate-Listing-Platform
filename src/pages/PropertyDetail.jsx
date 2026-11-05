@@ -15,6 +15,7 @@ import PropertyCard from '../components/property/PropertyCard';
 import { MOCK_PROPERTIES } from '../data/mockProperties';
 import { isPropertyFavorited, toggleFavorite } from '../utils/favorites';
 import { getProperty } from '../api/properties.api';
+import { useCurrency } from '../context/CurrencyContext';
 
 // Helper to format currency
 function formatCurrency(amount) {
@@ -52,13 +53,13 @@ function getCoords(property) {
 }
 
 // Custom Leaflet marker for single property map
-function createSingleMapMarkerIcon(price) {
+function createSingleMapMarkerIcon(displayPrice) {
   return L.divIcon({
     className: 'custom-single-marker-wrapper',
     html: `
       <div class="single-property-marker">
         <span class="marker-dot"></span>
-        <span class="marker-text">${formatPriceCompact(price)}</span>
+        <span class="marker-text">${displayPrice}</span>
       </div>
     `,
     iconSize: [84, 38],
@@ -166,6 +167,7 @@ function PropertyDetailSkeleton() {
 export default function PropertyDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { formatPrice: formatCurrencyPrice, formatPriceCompact } = useCurrency();
 
   // State
   const [property, setProperty] = useState(null);
@@ -850,8 +852,7 @@ export default function PropertyDetail() {
                 color: 'var(--primary)',
                 letterSpacing: '-0.5px'
               }}>
-                {formatCurrency(price)}
-                {type === 'rent' && <span style={{ fontSize: '18px', fontWeight: 500, color: 'var(--text-muted)' }}>/mo</span>}
+                {formatCurrencyPrice(price, type)}
               </div>
             </div>
 
@@ -1046,7 +1047,7 @@ export default function PropertyDetail() {
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                   />
 
-                  <Marker position={coords} icon={createSingleMapMarkerIcon(price)}>
+                  <Marker position={coords} icon={createSingleMapMarkerIcon(formatPriceCompact(price))}>
                     <Popup closeButton={true}>
                       <div style={{ padding: '6px' }}>
                         <strong style={{ fontSize: '13px' }}>{title}</strong>
