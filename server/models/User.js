@@ -27,6 +27,11 @@ const userSchema = new mongoose.Schema({
     enum: ['buyer', 'agent', 'admin'],
     default: 'buyer'
   },
+  status: {
+    type: String,
+    enum: ['active', 'suspended'],
+    default: 'active'
+  },
   phone: {
     type: String,
     default: ''
@@ -47,6 +52,56 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  agentType: {
+    type: String,
+    enum: ['business_owner', 'broker', 'freelancer', ''],
+    default: ''
+  },
+  businessName: {
+    type: String,
+    default: ''
+  },
+  companyName: {
+    type: String,
+    default: ''
+  },
+  licenseNumber: {
+    type: String,
+    default: ''
+  },
+  taxId: {
+    type: String,
+    default: ''
+  },
+  panNumber: {
+    type: String,
+    default: ''
+  },
+  tradeLicense: {
+    type: String,
+    default: ''
+  },
+  website: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  portfolio: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  socialMedia: {
+    instagram: { type: String, default: '', trim: true },
+    twitter: { type: String, default: '', trim: true },
+    linkedin: { type: String, default: '', trim: true },
+    facebook: { type: String, default: '', trim: true },
+    youtube: { type: String, default: '', trim: true }
+  },
+  // Token Invalidation on Password Change Defense
+  passwordChangedAt: {
+    type: Date
+  },
   // In the PRD: Favorites are also managed in a separate compound index collection (Favorite.js) 
   // but User can maintain a list of references. We will support both to ensure safety.
   favorites: [
@@ -59,14 +114,28 @@ const userSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Encrypt password using bcrypt
+// Encrypt password using bcrypt and update passwordChangedAt timestamp
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) {
-    next();
+    return next();
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
+
+  // If modifying existing user's password, set timestamp 1 second in the past to allow immediate valid logins
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date(Date.now() - 1000);
+  }
 });
+
+// Check if user changed password after the JWT token was issued
+userSchema.methods.changedPasswordAfter = function (JWTTimestamp) {
+  if (this.passwordChangedAt) {
+    const changedTimestamp = parseInt(this.passwordChangedAt.getTime() / 1000, 10);
+    return JWTTimestamp < changedTimestamp;
+  }
+  return false;
+};
 
 // Sign JWT and return
 userSchema.methods.getSignedJwtToken = function () {

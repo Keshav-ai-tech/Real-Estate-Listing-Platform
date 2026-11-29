@@ -12,7 +12,8 @@ const propertySchema = new mongoose.Schema({
   },
   price: {
     type: Number,
-    required: [true, 'Please add a price']
+    required: [true, 'Please add a price'],
+    min: [0, 'Price must be a positive number']
   },
   type: {
     type: String,
@@ -26,15 +27,18 @@ const propertySchema = new mongoose.Schema({
   },
   bedrooms: {
     type: Number,
-    required: [true, 'Please specify the number of bedrooms']
+    required: [true, 'Please specify the number of bedrooms'],
+    min: [0, 'Bedrooms cannot be negative']
   },
   bathrooms: {
     type: Number,
-    required: [true, 'Please specify the number of bathrooms']
+    required: [true, 'Please specify the number of bathrooms'],
+    min: [0, 'Bathrooms cannot be negative']
   },
   areaSqft: {
     type: Number,
-    required: [true, 'Please specify the area in sqft']
+    required: [true, 'Please specify the area in sqft'],
+    min: [1, 'Area must be at least 1 sqft']
   },
   address: {
     street: String,
@@ -109,9 +113,14 @@ propertySchema.index({
   'address.country': 'text'
 });
 
-// Single and compound indexes for filter search optimization
+// Single and compound indexes for high-speed filter and sorting optimization
 propertySchema.index({ type: 1 });
 propertySchema.index({ price: 1 });
+propertySchema.index({ createdAt: -1 }); // Eliminates in-memory blocking sorts for default -createdAt queries
+propertySchema.index({ featured: 1, createdAt: -1 }); // Optimizes Home page featured carousel
+propertySchema.index({ agent: 1, createdAt: -1 }); // Optimizes Agent dashboard & agent profile listings
+propertySchema.index({ status: 1, createdAt: -1 }); // Optimizes moderation and availability checks
+propertySchema.index({ propertyType: 1, price: 1 });
 propertySchema.index({ 'address.country': 1, 'address.city': 1 });
 
 module.exports = mongoose.model('Property', propertySchema);

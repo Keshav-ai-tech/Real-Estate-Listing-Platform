@@ -11,6 +11,9 @@ exports.protect = async (req, res, next) => {
   ) {
     // Set token from Bearer token in header
     token = req.headers.authorization.split(' ')[1];
+  } else if (req.cookies && req.cookies.token) {
+    // Set token from HttpOnly secure cookie
+    token = req.cookies.token;
   }
 
   // Make sure token exists
@@ -32,6 +35,22 @@ exports.protect = async (req, res, next) => {
       return res.status(401).json({
         success: false,
         error: 'User not found'
+      });
+    }
+
+    // Account suspension defense: reject suspended accounts immediately
+    if (req.user.status === 'suspended') {
+      return res.status(403).json({
+        success: false,
+        error: 'Your account has been suspended. Please contact administration.'
+      });
+    }
+
+    // Token Invalidation Defense: Check if user changed password after this token was issued
+    if (req.user.changedPasswordAfter && req.user.changedPasswordAfter(decoded.iat)) {
+      return res.status(401).json({
+        success: false,
+        error: 'User recently changed password. Please log in again.'
       });
     }
 

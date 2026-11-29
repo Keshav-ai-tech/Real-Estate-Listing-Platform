@@ -54,10 +54,20 @@ export default function CurrencySwitcher({ variant = 'navbar' }) {
           e.currentTarget.style.backgroundColor = isCompact ? '#f1f5f9' : 'var(--bg-offset, #f8fafc)';
         }}
       >
-        <span style={{ fontSize: isCompact ? '13px' : '14px' }}>{currencyInfo.flag}</span>
-        <span style={{ fontWeight: 700, color: 'var(--primary, #c9a063)' }}>{currencyInfo.symbol}</span>
-        <span>{currencyInfo.code}</span>
-        <ChevronDown size={14} style={{ color: 'var(--text-muted, #64748b)', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+        <span style={{ fontSize: isCompact ? '13px' : '14px', lineHeight: 1, display: 'inline-flex', alignItems: 'center' }}>{currencyInfo.flag}</span>
+        <span style={{ fontWeight: 700, color: 'var(--primary, #c9a063)', lineHeight: 1, display: 'inline-flex', alignItems: 'center' }}>{currencyInfo.symbol}</span>
+        <span style={{ lineHeight: 1, display: 'inline-flex', alignItems: 'center' }}>{currencyInfo.code}</span>
+        <ChevronDown
+          size={13}
+          style={{
+            color: 'var(--text-muted, #64748b)',
+            transform: isOpen ? 'rotate(180deg)' : 'none',
+            transition: 'transform 0.2s ease',
+            flexShrink: 0,
+            marginLeft: '2px',
+            display: 'inline-block'
+          }}
+        />
       </button>
 
       {isOpen && (

@@ -62,12 +62,15 @@ export function AuthProvider({ children }) {
     localStorage.setItem('userName', finalUser.name || '');
     localStorage.setItem('userEmail', finalUser.email || '');
     localStorage.setItem('isLoggedIn', 'true');
+    localStorage.removeItem('dashboard_properties');
 
     setToken(finalToken);
     setCurrentUser(finalUser);
   };
 
   const logout = () => {
+    // Notify server to clear the HttpOnly secure cookie
+    api.get('/api/auth/logout').catch(() => {});
     localStorage.removeItem('token');
     localStorage.removeItem('authToken');
     localStorage.removeItem('user');
@@ -75,6 +78,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('userName');
     localStorage.removeItem('userEmail');
     localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('dashboard_properties');
     setToken(null);
     setCurrentUser(null);
   };

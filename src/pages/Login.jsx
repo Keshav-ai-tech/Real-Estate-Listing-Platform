@@ -3,11 +3,12 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import AuthLayout from '../components/layout/AuthLayout';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
-import { Mail, Lock, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, Loader2, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -86,15 +87,17 @@ export default function Login() {
         throw new Error('Login failed: user profile not found.');
       }
 
+      // Administrator accounts must log in strictly via the Admin Portal button in the footer
+      if (user.role === 'admin') {
+        throw new Error('Administrator accounts cannot sign in through regular login. Please use the Admin Portal button in the footer to access the administrator command center.');
+      }
+
       // Store in AuthContext & LocalStorage with verified role
       login({ user, token });
 
       // Precise role-based redirect:
-      // If user came from a specific page (e.g., detail page, favorites), respect it.
-      // Otherwise:
-      // - Agent account -> redirect directly to Agent Dashboard (/dashboard)
-      // - Buyer account -> redirect to Home (/) or target path
-      if (fromPath && fromPath !== '/login' && fromPath !== '/') {
+      // If user came from a specific page (e.g., detail page, favorites), respect it (excluding /admin).
+      if (fromPath && fromPath !== '/login' && fromPath !== '/' && fromPath !== '/admin') {
         navigate(fromPath, { replace: true });
       } else if (user.role === 'agent') {
         navigate('/dashboard', { replace: true });
@@ -216,7 +219,7 @@ export default function Login() {
               color: '#94a3b8'
             }} />
             <input 
-              type="password" 
+              type={showPassword ? 'text' : 'password'} 
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -224,7 +227,7 @@ export default function Login() {
               disabled={isLoading}
               style={{
                 width: '100%',
-                padding: '12px 14px 12px 42px',
+                padding: '12px 42px 12px 42px',
                 borderRadius: '10px',
                 border: '1px solid var(--border, #e2e8f0)',
                 outline: 'none',
@@ -241,6 +244,26 @@ export default function Login() {
                 e.target.style.boxShadow = 'none';
               }}
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              style={{
+                position: 'absolute',
+                right: '12px',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: '#94a3b8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '4px'
+              }}
+              title={showPassword ? 'Hide password' : 'Show password'}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
           </div>
         </div>
 

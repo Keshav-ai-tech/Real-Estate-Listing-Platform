@@ -50,6 +50,16 @@ export default function Listings() {
   const [hoveredPropertyId, setHoveredPropertyId] = useState(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState(null);
 
+  // Auto scroll property list when marker is selected on map
+  useEffect(() => {
+    if (selectedPropertyId && filters.view === 'map') {
+      const cardEl = document.getElementById(`prop-card-${selectedPropertyId}`);
+      if (cardEl) {
+        cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+  }, [selectedPropertyId, filters.view]);
+
   // Fetch / Data state
   const [properties, setProperties] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -245,7 +255,7 @@ export default function Listings() {
       />
 
       {/* Main Content Area */}
-      <div className="container" style={{ flexGrow: 1, padding: '24px 24px 60px 24px', display: 'flex', flexDirection: 'column' }}>
+      <div className="container listings-main-container" style={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
         
         {/* Results Header (Count & Sort Controls) */}
         <div
@@ -275,8 +285,9 @@ export default function Listings() {
             <select
               value={filters.sort}
               onChange={(e) => handleFilterChange('sort', e.target.value)}
+              aria-label="Sort properties"
               style={{
-                padding: '8px 14px',
+                padding: '8px 36px 8px 12px',
                 borderRadius: '8px',
                 border: '1px solid var(--border)',
                 backgroundColor: '#ffffff',
@@ -378,8 +389,8 @@ export default function Listings() {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                  gap: '28px'
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
+                  gap: '24px'
                 }}
               >
                 {properties.map((property, idx) => (
@@ -474,22 +485,22 @@ export default function Listings() {
               )}
             </div>
           ) : (
-            /* MAP VIEW: Split layout (Left 40% compact scroll list, Right 60% Leaflet map) */
+            /* MAP VIEW: Split layout (Left compact scroll list, Right interactive Leaflet map) */
             <div
+              className="map-split-view-container"
               style={{
-                display: 'flex',
+                display: 'grid',
+                gridTemplateColumns: 'minmax(340px, 420px) 1fr',
                 gap: '24px',
-                height: 'calc(100vh - 230px)',
-                minHeight: '550px',
-                flexWrap: 'wrap'
+                height: 'calc(100vh - 240px)',
+                minHeight: '580px',
+                position: 'relative'
               }}
             >
-              {/* Left 40%: Compact Scrollable Results List */}
+              {/* Left Column: Compact Scrollable Results List */}
               <div
-                className="hide-scrollbar"
+                className="properties-list-pane hide-scrollbar"
                 style={{
-                  flex: '1 1 360px',
-                  maxWidth: '440px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '14px',
@@ -518,8 +529,8 @@ export default function Listings() {
                 })}
               </div>
 
-              {/* Right 60%: Interactive Leaflet Map */}
-              <div style={{ flex: '2 1 500px', height: '100%', position: 'relative' }}>
+              {/* Right Column: Interactive Leaflet Map */}
+              <div className="map-pane-wrapper" style={{ height: '100%', minHeight: '400px', position: 'relative' }}>
                 <ListingsMap
                   properties={properties}
                   hoveredPropertyId={hoveredPropertyId}
@@ -533,6 +544,17 @@ export default function Listings() {
         )}
 
       </div>
+
+      <style>{`
+        .listings-main-container {
+          padding: 24px 24px 60px 24px;
+        }
+        @media (max-width: 768px) {
+          .listings-main-container {
+            padding: 16px 14px 40px 14px;
+          }
+        }
+      `}</style>
     </div>
   );
 }

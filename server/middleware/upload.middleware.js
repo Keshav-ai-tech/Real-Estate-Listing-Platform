@@ -39,8 +39,12 @@ if (process.env.CLOUDINARY_CLOUD_NAME) {
       cb(null, uploadDir);
     },
     filename: function (req, file, cb) {
-      const prefix = file.fieldname === 'brochure' ? 'brochure' : 'property';
-      cb(null, `${prefix}-${Date.now()}${path.extname(file.originalname)}`);
+      const prefix = file.fieldname === 'brochure' 
+        ? 'brochure' 
+        : (['photo', 'avatar'].includes(file.fieldname) ? 'avatar' : 'property');
+      // Strictly sanitize file extension to prevent path traversal or double-extension bypass
+      const cleanExt = path.extname(file.originalname).toLowerCase().replace(/[^a-z0-9.]/g, '');
+      cb(null, `${prefix}-${Date.now()}-${Math.round(Math.random() * 1e9)}${cleanExt}`);
     }
   });
   console.log('Multer configured with local file fallback storage.');
@@ -51,21 +55,22 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
   fileFilter: function (req, file, cb) {
     if (file.fieldname === 'brochure') {
-      const isPdf = file.mimetype === 'application/pdf' || path.extname(file.originalname).toLowerCase() === '.pdf';
-      if (isPdf) {
+      const allowedPdfMimes = ['application/pdf'];
+      const ext = path.extname(file.originalname).toLowerCase();
+      if (allowedPdfMimes.includes(file.mimetype.toLowerCase()) && ext === '.pdf') {
         return cb(null, true);
       }
-      return cb(new Error('Only PDF files are accepted for the brochure'));
+      return cb(new Error('Only valid PDF files are accepted for the brochure'));
     }
 
-    const filetypes = /jpeg|jpg|png|webp|gif/;
-    const mimetype = filetypes.test(file.mimetype);
-    const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
+    const allowedImageMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const allowedImageExts = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+    const ext = path.extname(file.originalname).toLowerCase();
 
-    if (mimetype && extname) {
+    if (allowedImageMimes.includes(file.mimetype.toLowerCase()) && allowedImageExts.includes(ext)) {
       return cb(null, true);
     }
-    cb(new Error('Only images (jpeg, jpg, png, webp, gif) are allowed'));
+    cb(new Error('Only valid images (jpeg, jpg, png, webp, gif) are allowed'));
   }
 });
 

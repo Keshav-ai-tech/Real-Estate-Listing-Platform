@@ -309,8 +309,9 @@ const seedData = async () => {
     await User.deleteMany({});
     console.log('Cleared existing collections (Agents, Properties, Users).');
 
-    // Create Agents
-    const agents = await Agent.create(seedAgents);
+    // Create Agents with approved status
+    const seedAgentsWithStatus = seedAgents.map(a => ({ ...a, status: 'approved' }));
+    const agents = await Agent.create(seedAgentsWithStatus);
     console.log(`Seeded ${agents.length} agents.`);
 
     // Distribute Properties among agents
@@ -336,8 +337,21 @@ const seedData = async () => {
     }
     console.log('Updated agent listings arrays.');
 
+    // Seed administrator account
+    const adminAccount = await User.create({
+      name: 'Estate Administrator',
+      email: 'admin@estate.com',
+      password: 'admin@123',
+      role: 'admin',
+      phone: '+1 (212) 555-0199',
+      country: 'United States',
+      state: 'New York',
+      city: 'New York'
+    });
+    console.log('Seeded administrator login: email: admin@estate.com / password: admin@123');
+
     // Seed dummy user account for testing: User/Agent and User/Buyer
-    const adminUser = await User.create({
+    const agentUser = await User.create({
       name: 'Agent User',
       email: 'agent@estate.com',
       password: 'password123',

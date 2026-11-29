@@ -32,3 +32,8 @@ export const deleteProperty = async (id) => {
   const response = await api.delete(`/api/properties/${id}`);
   return response.data;
 };
+
+export const getMyProperties = async () => {
+  const response = await api.get('/api/properties/mine');
+  return response.data;
+};

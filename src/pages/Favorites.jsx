@@ -233,7 +233,7 @@ export default function Favorites() {
           /* 3-Column Property Grid */
           <div className="favorites-grid" style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
             gap: '28px',
             width: '100%'
           }}>

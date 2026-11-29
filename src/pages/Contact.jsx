@@ -15,6 +15,7 @@ import {
   HelpCircle
 } from 'lucide-react';
 import Accordion from '../components/common/Accordion';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 // Fixed Office Coordinates (500 Fifth Avenue, New York, NY)
 const OFFICE_COORDS = [40.7536, -73.9805];
@@ -75,6 +76,7 @@ const FAQ_ITEMS = [
 ];
 
 export default function Contact() {
+  const { siteSettings } = useSiteSettings();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -220,10 +222,10 @@ export default function Contact() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-            gap: '40px',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+            gap: '32px',
             alignItems: 'start',
-            marginBottom: '80px'
+            marginBottom: '60px'
           }}
         >
           
@@ -403,7 +405,7 @@ export default function Contact() {
                     value={formData.subject}
                     onChange={handleChange}
                     style={{
-                      padding: '12px 16px',
+                      padding: '12px 38px 12px 16px',
                       borderRadius: '10px',
                       border: '1px solid var(--border, #cbd5e1)',
                       fontSize: '15px',
@@ -548,14 +550,14 @@ export default function Contact() {
                       Office Address
                     </h4>
                     <p style={{ fontSize: '14px', color: 'var(--text-muted)', lineHeight: '1.5' }}>
-                      500 Fifth Avenue, 42nd Fl<br />New York, NY 10110
+                      {siteSettings.address}
                     </p>
                   </div>
                 </div>
 
                 {/* Phone */}
                 <a
-                  href="tel:+12125550199"
+                  href={`tel:${siteSettings.phone.replace(/[^0-9+]/g, '')}`}
                   style={{
                     display: 'flex',
                     gap: '14px',
@@ -590,14 +592,14 @@ export default function Contact() {
                       Phone Support
                     </h4>
                     <p style={{ fontSize: '14px', color: 'var(--primary)', fontWeight: 600 }}>
-                      +1 (212) 555-0199
+                      {siteSettings.phone}
                     </p>
                   </div>
                 </a>
 
                 {/* Email */}
                 <a
-                  href="mailto:contact@estate.com"
+                  href={`mailto:${siteSettings.email}`}
                   style={{
                     display: 'flex',
                     gap: '14px',
@@ -632,7 +634,7 @@ export default function Contact() {
                       Email Us
                     </h4>
                     <p style={{ fontSize: '14px', color: 'var(--primary)', fontWeight: 600 }}>
-                      contact@estate.com
+                      {siteSettings.email}
                     </p>
                   </div>
                 </a>
@@ -659,9 +661,7 @@ export default function Contact() {
                       Business Hours
                     </h4>
                     <div style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.5' }}>
-                      <div>Mon - Fri: 9:00 AM - 6:00 PM EST</div>
-                      <div>Sat: 10:00 AM - 4:00 PM EST</div>
-                      <div>Sun: Closed</div>
+                      <div>{siteSettings.officeHours}</div>
                     </div>
                   </div>
                 </div>
@@ -671,44 +671,175 @@ export default function Contact() {
 
               {/* Social Icons */}
               <div>
-                <h4 style={{ fontSize: '13px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.5px', marginBottom: '12px' }}>
+                <h4 style={{ fontSize: '13px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.5px', marginBottom: '14px' }}>
                   Follow Estate
                 </h4>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                  {['Facebook', 'Twitter', 'Instagram', 'LinkedIn'].map((social) => (
-                    <a
-                      key={social}
-                      href={`#${social.toLowerCase()}`}
-                      aria-label={social}
-                      style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '50%',
-                        backgroundColor: 'var(--bg-light, #f8fafc)',
-                        border: '1px solid var(--border, #cbd5e1)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'var(--text-dark)',
-                        fontSize: '13px',
-                        fontWeight: 700,
-                        textDecoration: 'none',
-                        transition: 'all 0.2s ease'
-                      }}
-                      onMouseOver={(e) => {
-                        e.currentTarget.style.backgroundColor = 'var(--primary, #0f172a)';
-                        e.currentTarget.style.color = '#ffffff';
-                        e.currentTarget.style.transform = 'translateY(-2px)';
-                      }}
-                      onMouseOut={(e) => {
-                        e.currentTarget.style.backgroundColor = 'var(--bg-light, #f8fafc)';
-                        e.currentTarget.style.color = 'var(--text-dark)';
-                        e.currentTarget.style.transform = 'translateY(0)';
-                      }}
-                    >
-                      {social[0]}
-                    </a>
-                  ))}
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                  {/* Facebook */}
+                  <a
+                    href="https://facebook.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Facebook"
+                    title="Follow on Facebook"
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--bg-light, #f8fafc)',
+                      border: '1px solid var(--border, #cbd5e1)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--text-dark, #1e293b)',
+                      textDecoration: 'none',
+                      transition: 'all 0.25s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
+                    }}
+                    onMouseOver={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--primary, #006c6a)';
+                      e.currentTarget.style.borderColor = 'var(--primary, #006c6a)';
+                      e.currentTarget.style.color = '#ffffff';
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                      e.currentTarget.style.boxShadow = '0 6px 14px rgba(0, 108, 106, 0.25)';
+                    }}
+                    onMouseOut={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--bg-light, #f8fafc)';
+                      e.currentTarget.style.borderColor = 'var(--border, #cbd5e1)';
+                      e.currentTarget.style.color = 'var(--text-dark, #1e293b)';
+                      e.currentTarget.style.transform = 'translateY(0)';
+                      e.currentTarget.style.boxShadow = '0 2px 4px rgba(0,0,0,0.03)';
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                    </svg>
+                  </a>
+
+                  {/* Twitter / X */}
+                  <a
+                    href="https://twitter.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Twitter (X)"
+                    title="Follow on Twitter / X"
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--bg-light, #f8fafc)',
+                      border: '1px solid var(--border, #cbd5e1)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--text-dark, #1e293b)',
+                      textDecoration: 'none',
+                      transition: 'all 0.25s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
+                    }}
+                    onMouseOver={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--primary, #006c6a)';
+                      e.currentTarget.style.borderColor = 'var(--primary, #006c6a)';
+                      e.currentTarget.style.color = '#ffffff';
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                      e.currentTarget.style.boxShadow = '0 6px 14px rgba(0, 108, 106, 0.25)';
+                    }}
+                    onMouseOut={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--bg-light, #f8fafc)';
+                      e.currentTarget.style.borderColor = 'var(--border, #cbd5e1)';
+                      e.currentTarget.style.color = 'var(--text-dark, #1e293b)';
+                      e.currentTarget.style.transform = 'translateY(0)';
+                      e.currentTarget.style.boxShadow = '0 2px 4px rgba(0,0,0,0.03)';
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                  </a>
+
+                  {/* Instagram */}
+                  <a
+                    href="https://instagram.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Instagram"
+                    title="Follow on Instagram"
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--bg-light, #f8fafc)',
+                      border: '1px solid var(--border, #cbd5e1)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--text-dark, #1e293b)',
+                      textDecoration: 'none',
+                      transition: 'all 0.25s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
+                    }}
+                    onMouseOver={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--primary, #006c6a)';
+                      e.currentTarget.style.borderColor = 'var(--primary, #006c6a)';
+                      e.currentTarget.style.color = '#ffffff';
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                      e.currentTarget.style.boxShadow = '0 6px 14px rgba(0, 108, 106, 0.25)';
+                    }}
+                    onMouseOut={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--bg-light, #f8fafc)';
+                      e.currentTarget.style.borderColor = 'var(--border, #cbd5e1)';
+                      e.currentTarget.style.color = 'var(--text-dark, #1e293b)';
+                      e.currentTarget.style.transform = 'translateY(0)';
+                      e.currentTarget.style.boxShadow = '0 2px 4px rgba(0,0,0,0.03)';
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                    </svg>
+                  </a>
+
+                  {/* LinkedIn */}
+                  <a
+                    href="https://linkedin.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="LinkedIn"
+                    title="Follow on LinkedIn"
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--bg-light, #f8fafc)',
+                      border: '1px solid var(--border, #cbd5e1)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--text-dark, #1e293b)',
+                      textDecoration: 'none',
+                      transition: 'all 0.25s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
+                    }}
+                    onMouseOver={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--primary, #006c6a)';
+                      e.currentTarget.style.borderColor = 'var(--primary, #006c6a)';
+                      e.currentTarget.style.color = '#ffffff';
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                      e.currentTarget.style.boxShadow = '0 6px 14px rgba(0, 108, 106, 0.25)';
+                    }}
+                    onMouseOut={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--bg-light, #f8fafc)';
+                      e.currentTarget.style.borderColor = 'var(--border, #cbd5e1)';
+                      e.currentTarget.style.color = 'var(--text-dark, #1e293b)';
+                      e.currentTarget.style.transform = 'translateY(0)';
+                      e.currentTarget.style.boxShadow = '0 2px 4px rgba(0,0,0,0.03)';
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                      <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.64a1.65 1.65 0 0 0-1.66 1.66 1.66 1.66 0 0 0 1.66 1.66 1.66 1.66 0 0 0 1.66-1.66 1.65 1.65 0 0 0-1.66-1.66Z"/>
+                    </svg>
+                  </a>
                 </div>
               </div>
             </div>
@@ -721,14 +852,16 @@ export default function Contact() {
                 overflow: 'hidden',
                 boxShadow: '0 10px 30px rgba(0, 0, 0, 0.04)',
                 border: '1px solid var(--border, #e2e8f0)',
-                position: 'relative'
+                position: 'relative',
+                isolation: 'isolate',
+                zIndex: 0
               }}
             >
               <MapContainer
                 center={OFFICE_COORDS}
                 zoom={14}
                 scrollWheelZoom={false}
-                style={{ width: '100%', height: '100%', zIndex: 1 }}
+                style={{ width: '100%', height: '100%', zIndex: 0 }}
               >
                 <TileLayer
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

@@ -7,7 +7,7 @@ export default function Layout() {
   return (
     <>
       <Navbar />
-      <main style={{ minHeight: 'calc(100vh - 80px - 400px)' }}>
+      <main style={{ minHeight: 'calc(100vh - var(--header-height, 76px) - 400px)' }}>
         <Outlet />
       </main>
       <Footer />

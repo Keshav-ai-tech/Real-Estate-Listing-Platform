@@ -77,7 +77,9 @@ export default function PropertyCard({ property, isFavorited: propIsFavorited, o
       overflow: 'hidden',
       transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease',
       boxShadow: 'var(--shadow-sm)',
-      position: 'relative'
+      position: 'relative',
+      contentVisibility: 'auto',
+      containIntrinsicSize: '360px 420px'
     }}>
       {/* Property Image Frame */}
       <div style={{
@@ -89,7 +91,11 @@ export default function PropertyCard({ property, isFavorited: propIsFavorited, o
       }}>
         <img 
           src={mainImage} 
-          alt={title} 
+          alt={title}
+          loading="lazy"
+          decoding="async"
+          width="600"
+          height="400"
           style={{
             position: 'absolute',
             top: 0,

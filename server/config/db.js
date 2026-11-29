@@ -4,6 +4,29 @@ const DEFAULT_MONGO_URI = 'mongodb+srv://alanbaker958_db_user:uTAyqFJkr5AEN8rW@c
 
 let isConnecting = null;
 
+// Ensure default administrator account exists with admin@estate.com / admin@123
+async function ensureAdminAccountExists() {
+  try {
+    const User = require('../models/User');
+    const existingAdmin = await User.findOne({ email: 'admin@estate.com' });
+    if (!existingAdmin) {
+      await User.create({
+        name: 'Estate Administrator',
+        email: 'admin@estate.com',
+        password: 'admin@123',
+        role: 'admin',
+        phone: '+1 (212) 555-0199',
+        country: 'United States',
+        state: 'New York',
+        city: 'New York'
+      });
+      console.log('Default administrator account initialized: admin@estate.com / admin@123');
+    }
+  } catch (err) {
+    console.warn('Admin account check warning:', err.message);
+  }
+}
+
 const connectDB = async () => {
   // If already connected, return existing connection
   if (mongoose.connection.readyState === 1) {
@@ -19,11 +42,17 @@ const connectDB = async () => {
 
   try {
     isConnecting = mongoose.connect(uri, {
-      serverSelectionTimeoutMS: 8000
+      serverSelectionTimeoutMS: 8000,
+      maxPoolSize: 50,
+      minPoolSize: 10
     });
     const conn = await isConnecting;
     isConnecting = null;
     console.log(`MongoDB Connected: ${conn.connection.host}`);
+    
+    // Ensure admin user exists in DB
+    await ensureAdminAccountExists();
+    
     return conn;
   } catch (error) {
     isConnecting = null;
@@ -34,4 +63,3 @@ const connectDB = async () => {
 };
 
 module.exports = connectDB;
-

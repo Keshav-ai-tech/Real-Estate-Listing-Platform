@@ -4,7 +4,8 @@ const {
   getProperty,
   createProperty,
   updateProperty,
-  deleteProperty
+  deleteProperty,
+  getMyProperties
 } = require('../controllers/property.controller');
 
 const { protect, authorize } = require('../middleware/auth.middleware');
@@ -16,6 +17,9 @@ router
   .route('/')
   .get(getProperties)
   .post(protect, authorize('agent', 'admin'), upload.fields([{ name: 'images', maxCount: 10 }, { name: 'brochure', maxCount: 1 }]), createProperty);
+
+// Dedicated route to retrieve all properties belonging to the authenticated agent
+router.get('/mine', protect, authorize('agent', 'admin'), getMyProperties);
 
 router
   .route('/:id')

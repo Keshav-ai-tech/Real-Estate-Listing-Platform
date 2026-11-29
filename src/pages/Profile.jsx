@@ -17,20 +17,31 @@ import {
   Phone,
   Mail,
   Globe,
-  X
+  X,
+  Award,
+  Star,
+  Eye,
+  ExternalLink,
+  Bed,
+  Bath,
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { getProperties, createProperty, updateProperty, deleteProperty } from '../api/properties.api';
+import { getProperties, getMyProperties, createProperty, updateProperty, deleteProperty } from '../api/properties.api';
 import { getInquiries } from '../api/inquiries.api';
 import InquiryList from '../components/inquiry/InquiryList';
 import formatPrice from '../utils/formatPrice';
+import { useCurrency } from '../context/CurrencyContext';
+import AgentProfileModal from '../components/agent/AgentProfileModal';
 import api from '../api/axios';
 
 export default function Profile() {
   const navigate = useNavigate();
   const { currentUser, isAuthenticated, updateUser, logout } = useAuth();
+  const { formatPrice: formatCurrencyPrice } = useCurrency();
   
   const isAgent = currentUser?.role === 'agent' || localStorage.getItem('userRole') === 'agent';
+  const [showPublicProfileModal, setShowPublicProfileModal] = useState(false);
 
   // Dashboard & Navigation tab state: default to 'listings' for agents or /dashboard route
   const [activeTab, setActiveTab] = useState(() => {
@@ -50,7 +61,25 @@ export default function Profile() {
     photo: '',
     agency: '',
     bio: '',
-    yearsOfExperience: 0
+    yearsOfExperience: 0,
+    agentType: 'broker',
+    businessName: '',
+    companyName: '',
+    licenseNumber: '',
+    taxId: '',
+    panNumber: '',
+    tradeLicense: '',
+    specialization: '',
+    country: '',
+    city: '',
+    state: '',
+    website: '',
+    portfolio: '',
+    instagram: '',
+    twitter: '',
+    linkedin: '',
+    facebook: '',
+    youtube: ''
   });
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -109,7 +138,25 @@ export default function Profile() {
         photo: currentUser.photo || '',
         agency: currentUser.agency || 'Estate Luxury Group',
         bio: currentUser.bio || '',
-        yearsOfExperience: currentUser.yearsOfExperience || 0
+        yearsOfExperience: currentUser.yearsOfExperience || 0,
+        agentType: currentUser.agentType || 'broker',
+        businessName: currentUser.businessName || '',
+        companyName: currentUser.companyName || '',
+        licenseNumber: currentUser.licenseNumber || '',
+        taxId: currentUser.taxId || '',
+        panNumber: currentUser.panNumber || '',
+        tradeLicense: currentUser.tradeLicense || '',
+        specialization: currentUser.specialization || '',
+        country: currentUser.country || '',
+        city: currentUser.city || '',
+        state: currentUser.state || '',
+        website: currentUser.website || '',
+        portfolio: currentUser.portfolio || '',
+        instagram: currentUser.socialMedia?.instagram || '',
+        twitter: currentUser.socialMedia?.twitter || '',
+        linkedin: currentUser.socialMedia?.linkedin || '',
+        facebook: currentUser.socialMedia?.facebook || '',
+        youtube: currentUser.socialMedia?.youtube || ''
       });
       setPreviewUrl(currentUser.photo || '');
       
@@ -152,25 +199,44 @@ export default function Profile() {
   const fetchAgentData = async () => {
     setLoading(true);
     try {
-      const propsRes = await getProperties();
+      let agentListings = [];
       const userEmail = currentUser?.email || localStorage.getItem('userEmail');
       const userRole = currentUser?.role || localStorage.getItem('userRole');
+      const userId = currentUser?.id || currentUser?._id;
 
-      const agentListings = propsRes.data?.filter(p => {
-        if (userRole === 'admin') return true;
-        return p.agent?.email === userEmail || p.agent === userEmail;
-      }) || [];
-      
+      // 1. Try dedicated agent listings endpoint
+      try {
+        const myPropsRes = await getMyProperties();
+        if (myPropsRes && Array.isArray(myPropsRes.data)) {
+          agentListings = myPropsRes.data;
+        }
+      } catch (e) {
+        console.warn('Could not fetch from /mine, trying fallback query:', e);
+      }
+
+      // 2. If empty or failed, fetch from all properties with unapproved included
+      if (agentListings.length === 0) {
+        const propsRes = await getProperties({ includeUnapproved: true, limit: 200 });
+        const allProps = propsRes.data || [];
+        agentListings = allProps.filter(p => {
+          if (userRole === 'admin') return true;
+          const propAgentId = p.agent?._id || p.agent?.id || p.agent;
+          const propAgentEmail = p.agent?.email;
+          return (
+            (propAgentEmail && userEmail && propAgentEmail.toLowerCase() === userEmail.toLowerCase()) ||
+            (propAgentId && userId && String(propAgentId) === String(userId)) ||
+            (p.agent === userEmail)
+          );
+        });
+      }
+
       setProperties(agentListings);
 
       const inquiriesRes = await getInquiries();
       setInquiries(inquiriesRes.data || []);
     } catch (err) {
-      console.warn('API error listing fetch, fallback to cache:', err);
-      const cached = localStorage.getItem('dashboard_properties');
-      if (cached) {
-        setProperties(JSON.parse(cached));
-      }
+      console.warn('API error listing fetch:', err);
+      setProperties([]);
     } finally {
       setLoading(false);
     }
@@ -205,6 +271,21 @@ export default function Profile() {
         data.append('agency', profileData.agency);
         data.append('bio', profileData.bio);
         data.append('yearsOfExperience', profileData.yearsOfExperience);
+        data.append('agentType', profileData.agentType);
+        data.append('businessName', profileData.businessName);
+        data.append('companyName', profileData.companyName);
+        data.append('licenseNumber', profileData.licenseNumber);
+        data.append('taxId', profileData.taxId);
+        data.append('panNumber', profileData.panNumber);
+        data.append('tradeLicense', profileData.tradeLicense);
+        data.append('specialization', profileData.specialization);
+        data.append('website', profileData.website || '');
+        data.append('portfolio', profileData.portfolio || '');
+        data.append('instagram', profileData.instagram || '');
+        data.append('twitter', profileData.twitter || '');
+        data.append('linkedin', profileData.linkedin || '');
+        data.append('facebook', profileData.facebook || '');
+        data.append('youtube', profileData.youtube || '');
       }
 
       if (selectedFile) {
@@ -232,7 +313,15 @@ export default function Profile() {
         photo: previewUrl || profileData.photo,
         agency: profileData.agency,
         bio: profileData.bio,
-        yearsOfExperience: parseInt(profileData.yearsOfExperience)
+        yearsOfExperience: parseInt(profileData.yearsOfExperience),
+        agentType: profileData.agentType,
+        businessName: profileData.businessName,
+        companyName: profileData.companyName,
+        licenseNumber: profileData.licenseNumber,
+        taxId: profileData.taxId,
+        panNumber: profileData.panNumber,
+        tradeLicense: profileData.tradeLicense,
+        specialization: profileData.specialization
       };
       updateUser(simulatedUpdate);
       showToast('Profile details updated (local mode)');
@@ -874,48 +963,373 @@ export default function Profile() {
           
           {/* PROFILE INFO TAB */}
           {activeTab === 'info' && (
-            <form onSubmit={handleProfileSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '26px', fontWeight: 700, margin: 0, color: 'var(--text-dark)' }}>
-                Profile Information
-              </h2>
-
-              {/* Avatar Selector block */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-                <div style={{ position: 'relative', width: '90px', height: '90px' }}>
-                  <img
-                    src={previewUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80'}
-                    alt="Avatar Preview"
-                    style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--primary)' }}
-                  />
-                  <label htmlFor="avatar-file" style={{
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '36px' }}>
+              
+              {/* AGENT PROFILE SHOWCASE HEADER (FOR AGENTS) */}
+              {isAgent && (
+                <div style={{
+                  borderRadius: '20px',
+                  background: 'linear-gradient(135deg, #0b1120 0%, #1e293b 100%)',
+                  color: '#ffffff',
+                  padding: '28px 32px',
+                  boxShadow: '0 20px 40px -10px rgba(0,0,0,0.3)',
+                  position: 'relative',
+                  overflow: 'hidden'
+                }}>
+                  {/* Subtle decorative glow */}
+                  <div style={{
                     position: 'absolute',
-                    bottom: '0',
-                    right: '0',
-                    backgroundColor: 'var(--primary)',
-                    color: '#ffffff',
-                    padding: '6px',
+                    top: '-60px',
+                    right: '-60px',
+                    width: '180px',
+                    height: '180px',
                     borderRadius: '50%',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: 'var(--shadow-sm)'
+                    background: 'radial-gradient(circle, rgba(201, 160, 99, 0.25) 0%, transparent 70%)',
+                    pointerEvents: 'none'
+                  }} />
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '20px', marginBottom: '24px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+                      <div style={{
+                        width: '84px',
+                        height: '84px',
+                        borderRadius: '50%',
+                        overflow: 'hidden',
+                        border: '3px solid var(--primary, #c9a063)',
+                        boxShadow: '0 8px 20px rgba(0,0,0,0.3)',
+                        backgroundColor: '#1e293b',
+                        flexShrink: 0
+                      }}>
+                        <img
+                          src={previewUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80'}
+                          alt={profileData.name || currentUser?.name}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                      </div>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            padding: '2px 8px',
+                            borderRadius: '12px',
+                            backgroundColor: 'rgba(201, 160, 99, 0.2)',
+                            color: 'var(--primary, #c9a063)',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            textTransform: 'uppercase'
+                          }}>
+                            <Award size={12} />
+                            {profileData.agentType === 'business_owner' ? '🏢 Business Owner' : profileData.agentType === 'freelancer' ? '💼 Freelancer' : '🤝 Broker'}
+                          </span>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '12px', color: '#f59e0b', fontWeight: 700 }}>
+                            <Star size={13} fill="#f59e0b" />
+                            4.9 Rating
+                          </span>
+                        </div>
+                        <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 4px', color: '#ffffff', letterSpacing: '-0.3px' }}>
+                          {profileData.name || currentUser?.name || 'Agent Professional'}
+                        </h2>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#94a3b8', flexWrap: 'wrap' }}>
+                          <span style={{ color: '#ffffff', fontWeight: 600 }}>{profileData.agentType === 'broker' ? (profileData.companyName || profileData.agency) : (profileData.businessName || profileData.agency)}</span>
+                          <span>•</span>
+                          <span>{profileData.yearsOfExperience || 1} Years Experience</span>
+                          {profileData.licenseNumber && (
+                            <>
+                              <span>•</span>
+                              <span style={{ color: '#34d399', fontWeight: 600 }}>Lic: {profileData.licenseNumber}</span>
+                            </>
+                          )}
+                          {(profileData.taxId || profileData.panNumber) && (
+                            <>
+                              <span>•</span>
+                              <span style={{ color: '#cbd5e1' }}>ID: {profileData.taxId || profileData.panNumber}</span>
+                            </>
+                          )}
+                          {profileData.phone && (
+                            <>
+                              <span>•</span>
+                              <span>{profileData.phone}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Preview Public Profile Button */}
+                    <button
+                      type="button"
+                      onClick={() => setShowPublicProfileModal(true)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '10px 18px',
+                        borderRadius: '10px',
+                        backgroundColor: 'var(--primary, #c9a063)',
+                        color: '#ffffff',
+                        border: 'none',
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 14px rgba(201, 160, 99, 0.35)',
+                        transition: 'transform 0.15s, opacity 0.15s'
+                      }}
+                      onMouseOver={e => e.currentTarget.style.opacity = '0.9'}
+                      onMouseOut={e => e.currentTarget.style.opacity = '1'}
+                    >
+                      <Eye size={15} />
+                      <span>Preview Public Profile</span>
+                    </button>
+                  </div>
+
+                  {/* Bio Preview */}
+                  {profileData.bio && (
+                    <p style={{ margin: '0 0 20px', fontSize: '13px', color: '#cbd5e1', lineHeight: 1.6, maxWidth: '780px' }}>
+                      {profileData.bio}
+                    </p>
+                  )}
+
+                  {/* Key Metrics Quick Summary */}
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                    gap: '12px',
+                    paddingTop: '16px',
+                    borderTop: '1px solid rgba(255,255,255,0.1)'
                   }}>
-                    <Camera size={14} />
-                    <input 
-                      type="file" 
-                      id="avatar-file" 
-                      accept="image/*" 
-                      onChange={handleFileChange} 
-                      style={{ display: 'none' }}
+                    <div style={{ backgroundColor: 'rgba(255,255,255,0.05)', padding: '10px 14px', borderRadius: '10px' }}>
+                      <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Total Listings</div>
+                      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--primary, #c9a063)' }}>{properties.length}</div>
+                    </div>
+                    <div style={{ backgroundColor: 'rgba(255,255,255,0.05)', padding: '10px 14px', borderRadius: '10px' }}>
+                      <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>For Sale</div>
+                      <div style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>{properties.filter(p => p.type === 'sale').length}</div>
+                    </div>
+                    <div style={{ backgroundColor: 'rgba(255,255,255,0.05)', padding: '10px 14px', borderRadius: '10px' }}>
+                      <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>For Rent</div>
+                      <div style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>{properties.filter(p => p.type === 'rent').length}</div>
+                    </div>
+                    <div style={{ backgroundColor: 'rgba(255,255,255,0.05)', padding: '10px 14px', borderRadius: '10px' }}>
+                      <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Client Inquiries</div>
+                      <div style={{ fontSize: '20px', fontWeight: 800, color: '#10b981' }}>{inquiries.length}</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* AGENT ACTIVE LISTINGS SHOWCASE (IN PROFILE) */}
+              {isAgent && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div>
+                      <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-dark)', margin: '0 0 2px' }}>
+                        Active Properties & Listings ({properties.length})
+                      </h3>
+                      <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
+                        Properties currently published and represented under your agent profile
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCreateClick}
+                      style={{
+                        backgroundColor: 'var(--primary, #c9a063)',
+                        color: '#ffffff',
+                        border: 'none',
+                        padding: '8px 16px',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      <Plus size={15} />
+                      <span>Create New Listing</span>
+                    </button>
+                  </div>
+
+                  {properties.length > 0 ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '18px' }}>
+                      {properties.map(property => {
+                        const img = (Array.isArray(property.images) && property.images[0]) || property.image || 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=800&q=80';
+                        return (
+                          <div
+                            key={property._id || property.id}
+                            style={{
+                              borderRadius: '14px',
+                              overflow: 'hidden',
+                              border: '1px solid var(--border)',
+                              backgroundColor: '#ffffff',
+                              boxShadow: 'var(--shadow-sm)',
+                              position: 'relative',
+                              display: 'flex',
+                              flexDirection: 'column'
+                            }}
+                          >
+                            <div style={{ height: '140px', position: 'relative' }}>
+                              <img src={img} alt={property.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              <span style={{
+                                position: 'absolute',
+                                top: '8px',
+                                left: '8px',
+                                backgroundColor: property.type === 'rent' ? '#0f172a' : 'var(--primary, #c9a063)',
+                                color: '#ffffff',
+                                fontSize: '10px',
+                                fontWeight: 800,
+                                padding: '2px 8px',
+                                borderRadius: '4px',
+                                textTransform: 'uppercase'
+                              }}>
+                                FOR {property.type === 'rent' ? 'RENT' : 'SALE'}
+                              </span>
+                              <div style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '6px' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditClick(property)}
+                                  title="Edit Listing"
+                                  style={{
+                                    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '50%',
+                                    width: '28px',
+                                    height: '28px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  <Pencil size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/properties/${property._id || property.id}`)}
+                                  title="View Public Listing"
+                                  style={{
+                                    backgroundColor: 'rgba(201, 160, 99, 0.9)',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '50%',
+                                    width: '28px',
+                                    height: '28px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  <ExternalLink size={12} />
+                                </button>
+                              </div>
+                            </div>
+                            <div style={{ padding: '12px 14px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                              <div>
+                                <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--primary, #c9a063)', marginBottom: '2px' }}>
+                                  {formatCurrencyPrice(property.price)}
+                                  {property.type === 'rent' && <span style={{ fontSize: '11px', fontWeight: 500, color: '#64748b' }}>/mo</span>}
+                                </div>
+                                <h4 style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-dark)', margin: '0 0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {property.title}
+                                </h4>
+                                <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>
+                                  {property.address?.street ? `${property.address.street}, ` : ''}{property.address?.city || 'Prime Location'}
+                                </p>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '11px', color: '#64748b', marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
+                                {property.bedrooms !== undefined && <span>{property.bedrooms} Beds</span>}
+                                {property.bathrooms !== undefined && <span>{property.bathrooms} Baths</span>}
+                                {property.areaSqft && <span>• {property.areaSqft} sqft</span>}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div style={{
+                      border: '1px dashed var(--border)',
+                      borderRadius: '14px',
+                      padding: '36px 20px',
+                      textAlign: 'center',
+                      backgroundColor: '#f8fafc'
+                    }}>
+                      <Building2 size={32} style={{ color: 'var(--primary, #c9a063)', margin: '0 auto 10px', opacity: 0.6 }} />
+                      <h4 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 4px', color: 'var(--text-dark)' }}>
+                        No Active Listings Published Yet
+                      </h4>
+                      <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '0 0 14px' }}>
+                        Create your first luxury listing to showcase homes to buyers and investors worldwide.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleCreateClick}
+                        style={{
+                          backgroundColor: 'var(--primary, #c9a063)',
+                          color: '#ffffff',
+                          border: 'none',
+                          padding: '8px 18px',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        + Create Your First Listing
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* EDIT PROFILE DETAILS FORM */}
+              <form onSubmit={handleProfileSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingTop: isAgent ? '24px' : '0', borderTop: isAgent ? '1px solid var(--border)' : 'none' }}>
+                <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', fontWeight: 700, margin: 0, color: 'var(--text-dark)' }}>
+                  {isAgent ? 'Edit Professional Profile Details' : 'Profile Information'}
+                </h3>
+
+                {/* Avatar Selector block */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+                  <div style={{ position: 'relative', width: '90px', height: '90px' }}>
+                    <img
+                      src={previewUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80'}
+                      alt="Avatar Preview"
+                      style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--primary)' }}
                     />
-                  </label>
+                    <label htmlFor="avatar-file" style={{
+                      position: 'absolute',
+                      bottom: '0',
+                      right: '0',
+                      backgroundColor: 'var(--primary)',
+                      color: '#ffffff',
+                      padding: '6px',
+                      borderRadius: '50%',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: 'var(--shadow-sm)'
+                    }}>
+                      <Camera size={14} />
+                      <input 
+                        type="file" 
+                        id="avatar-file" 
+                        accept="image/*" 
+                        onChange={handleFileChange} 
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-dark)' }}>Your Profile Picture</span>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>PNG, JPG or WebP. Max 5MB file sizes.</span>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-dark)' }}>Your Profile Picture</span>
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>PNG, JPG or WebP. Max 5MB file sizes.</span>
-                </div>
-              </div>
 
               {/* Input Fields */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
@@ -963,18 +1377,118 @@ export default function Profile() {
 
                   {isAgent && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <label htmlFor="agency-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Agency Name</label>
+                      <label htmlFor="agentType-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Operating Structure</label>
+                      <select
+                        id="agentType-input"
+                        name="agentType"
+                        value={profileData.agentType || 'broker'}
+                        onChange={handleProfileChange}
+                        style={{ padding: '10px 36px 10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', backgroundColor: '#ffffff' }}
+                      >
+                        <option value="business_owner">🏢 Registered Business Owner</option>
+                        <option value="broker">🤝 Licensed Broker</option>
+                        <option value="freelancer">💼 Freelance Consultant</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {isAgent && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                    {profileData.agentType === 'business_owner' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <label htmlFor="businessName-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Registered Business Name</label>
+                        <input
+                          type="text"
+                          id="businessName-input"
+                          name="businessName"
+                          placeholder="e.g. Apex Realty & Investments Ltd."
+                          value={profileData.businessName || ''}
+                          onChange={(e) => {
+                            handleProfileChange(e);
+                            setProfileData(prev => ({ ...prev, agency: e.target.value }));
+                          }}
+                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                        />
+                      </div>
+                    ) : profileData.agentType === 'freelancer' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <label htmlFor="businessName-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Practice / Trade Name</label>
+                        <input
+                          type="text"
+                          id="businessName-input"
+                          name="businessName"
+                          placeholder="e.g. Alex Rivera Real Estate Advisory"
+                          value={profileData.businessName || ''}
+                          onChange={(e) => {
+                            handleProfileChange(e);
+                            setProfileData(prev => ({ ...prev, agency: e.target.value }));
+                          }}
+                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                        />
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <label htmlFor="companyName-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Brokerage / Company Name</label>
+                        <input
+                          type="text"
+                          id="companyName-input"
+                          name="companyName"
+                          placeholder="e.g. Sotheby's International Realty"
+                          value={profileData.companyName || ''}
+                          onChange={(e) => {
+                            handleProfileChange(e);
+                            setProfileData(prev => ({ ...prev, agency: e.target.value }));
+                          }}
+                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                        />
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label htmlFor="licenseNumber-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>RERA / License Number</label>
                       <input
                         type="text"
-                        id="agency-input"
-                        name="agency"
-                        value={profileData.agency}
+                        id="licenseNumber-input"
+                        name="licenseNumber"
+                        placeholder="e.g. PRM/KA/RERA/... or DRE #..."
+                        value={profileData.licenseNumber || ''}
                         onChange={handleProfileChange}
                         style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
                       />
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
+
+                {isAgent && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label htmlFor="taxId-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>GSTIN / Tax ID / EIN</label>
+                      <input
+                        type="text"
+                        id="taxId-input"
+                        name="taxId"
+                        placeholder="e.g. 07AAAAA0000A1Z5"
+                        value={profileData.taxId || ''}
+                        onChange={handleProfileChange}
+                        style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label htmlFor="panNumber-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>PAN Card / Secondary ID</label>
+                      <input
+                        type="text"
+                        id="panNumber-input"
+                        name="panNumber"
+                        placeholder="e.g. ABCDE1234F"
+                        value={profileData.panNumber || ''}
+                        onChange={handleProfileChange}
+                        style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {isAgent && (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
@@ -1006,6 +1520,95 @@ export default function Profile() {
                     />
                   </div>
                 )}
+
+                {/* Online Presence & Social Media Links */}
+                {isAgent && (
+                  <div style={{
+                    padding: '24px',
+                    borderRadius: '16px',
+                    backgroundColor: 'rgba(201, 160, 99, 0.05)',
+                    border: '1px solid rgba(201, 160, 99, 0.2)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px'
+                  }}>
+                    <div>
+                      <h4 style={{ margin: '0 0 4px', fontSize: '16px', fontWeight: 700, color: 'var(--text-dark)' }}>
+                        Public Links & Social Media Presence
+                      </h4>
+                      <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
+                        Add your official website, portfolio, and social channels. These will be visible on your public agent profile.
+                      </p>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <label htmlFor="website-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Official Website</label>
+                        <input
+                          type="text"
+                          id="website-input"
+                          name="website"
+                          placeholder="https://yourwebsite.com"
+                          value={profileData.website || ''}
+                          onChange={handleProfileChange}
+                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <label htmlFor="portfolio-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Curated Portfolio</label>
+                        <input
+                          type="text"
+                          id="portfolio-input"
+                          name="portfolio"
+                          placeholder="https://portfolio.com/me"
+                          value={profileData.portfolio || ''}
+                          onChange={handleProfileChange}
+                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <label htmlFor="instagram-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Instagram</label>
+                        <input
+                          type="text"
+                          id="instagram-input"
+                          name="instagram"
+                          placeholder="@username or URL"
+                          value={profileData.instagram || ''}
+                          onChange={handleProfileChange}
+                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <label htmlFor="twitter-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>X (Twitter)</label>
+                        <input
+                          type="text"
+                          id="twitter-input"
+                          name="twitter"
+                          placeholder="@username or URL"
+                          value={profileData.twitter || ''}
+                          onChange={handleProfileChange}
+                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <label htmlFor="linkedin-input" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>LinkedIn</label>
+                        <input
+                          type="text"
+                          id="linkedin-input"
+                          name="linkedin"
+                          placeholder="https://linkedin.com/in/username"
+                          value={profileData.linkedin || ''}
+                          onChange={handleProfileChange}
+                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <button
@@ -1032,6 +1635,7 @@ export default function Profile() {
                 <span>{loading ? 'Saving...' : 'Save Profile Details'}</span>
               </button>
             </form>
+          </div>
           )}
 
           {/* SAVED SEARCHES TAB (BUYERS ONLY) */}
@@ -1384,7 +1988,7 @@ export default function Profile() {
                       name="type" 
                       value={propertyForm.type} 
                       onChange={handlePropertyFormChange}
-                      style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', height: '42px', backgroundColor: '#ffffff', width: '100%', minWidth: 0 }}
+                      style={{ padding: '10px 36px 10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', height: '42px', backgroundColor: '#ffffff', width: '100%', minWidth: 0 }}
                     >
                       <option value="sale">For Sale</option>
                       <option value="rent">For Rent</option>
@@ -1432,7 +2036,7 @@ export default function Profile() {
                       name="propertyType" 
                       value={propertyForm.propertyType} 
                       onChange={handlePropertyFormChange}
-                      style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px', outline: 'none', height: '42px', backgroundColor: '#ffffff', width: '100%', minWidth: 0 }}
+                      style={{ padding: '10px 32px 10px 10px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px', outline: 'none', height: '42px', backgroundColor: '#ffffff', width: '100%', minWidth: 0 }}
                     >
                       <option value="apartment">Apartment</option>
                       <option value="house">House</option>
@@ -1679,6 +2283,35 @@ export default function Profile() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Public Profile Preview Modal */}
+      {showPublicProfileModal && (
+        <AgentProfileModal
+          initialAgent={{
+            _id: currentUser?.id || currentUser?._id,
+            id: currentUser?.id || currentUser?._id,
+            name: profileData.name || currentUser?.name || 'Agent Professional',
+            email: profileData.email || currentUser?.email || 'agent@estate.com',
+            phone: profileData.phone || currentUser?.phone || '+1 (555) 0199',
+            agency: profileData.agency || currentUser?.agency || 'Estate Luxury Group',
+            bio: profileData.bio || currentUser?.bio || '',
+            photo: previewUrl || currentUser?.photo,
+            yearsOfExperience: Number(profileData.yearsOfExperience) || currentUser?.yearsOfExperience || 1,
+            website: profileData.website || currentUser?.website || '',
+            portfolio: profileData.portfolio || currentUser?.portfolio || '',
+            socialMedia: {
+              instagram: profileData.instagram || currentUser?.socialMedia?.instagram || '',
+              twitter: profileData.twitter || currentUser?.socialMedia?.twitter || '',
+              linkedin: profileData.linkedin || currentUser?.socialMedia?.linkedin || '',
+              facebook: profileData.facebook || currentUser?.socialMedia?.facebook || '',
+              youtube: profileData.youtube || currentUser?.socialMedia?.youtube || ''
+            },
+            listings: properties
+          }}
+          agentId={currentUser?.id || currentUser?._id}
+          onClose={() => setShowPublicProfileModal(false)}
+        />
       )}
 
       <style>{`

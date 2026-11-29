@@ -53,11 +53,20 @@ class APIFeatures {
   }
 
   paginate() {
-    const page = parseInt(this.queryString.page, 10) || 1;
-    const limit = parseInt(this.queryString.limit, 10) || 12;
+    const rawPage = parseInt(this.queryString.page, 10);
+    const rawLimit = parseInt(this.queryString.limit, 10);
+    const page = Math.max(1, isNaN(rawPage) ? 1 : rawPage);
+    // Hard security cap: enforce minimum 1 and maximum 50 records per page to prevent memory exhaustion
+    const limit = Math.min(50, Math.max(1, isNaN(rawLimit) ? 12 : rawLimit));
     const skip = (page - 1) * limit;
 
     this.query = this.query.skip(skip).limit(limit);
+
+    // Attach maxTimeMS(5000) to prevent unindexed or runaway queries from locking MongoDB thread
+    if (typeof this.query.maxTimeMS === 'function') {
+      this.query = this.query.maxTimeMS(5000);
+    }
+
     return this;
   }
 }

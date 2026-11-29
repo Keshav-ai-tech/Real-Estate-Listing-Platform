@@ -13,30 +13,37 @@ export default function CompactPropertyCard({
 }) {
   const { formatPrice: formatCurrencyPrice } = useCurrency();
   const propId = property._id || property.id;
-  const mainImage =
-    (property.images && property.images[0]) ||
-    'https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=600&q=80';
+  const rawImage = (property.images && property.images[0]) || '';
+  const mainImage = rawImage
+    ? (rawImage.startsWith('http') ? rawImage : rawImage.startsWith('/uploads') ? 'http://localhost:5001' + rawImage : rawImage)
+    : 'https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=600&q=80';
 
   return (
     <div
+      id={`prop-card-${propId}`}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       onClick={onClick}
       style={{
         display: 'flex',
         gap: '14px',
-        backgroundColor: isSelected ? 'var(--primary-light)' : '#ffffff',
+        backgroundColor: isSelected ? 'rgba(201, 160, 99, 0.08)' : '#ffffff',
         border: isSelected
-          ? '2px solid var(--primary)'
+          ? '2px solid var(--primary, #c9a063)'
           : isHovered
-          ? '1px solid var(--primary)'
+          ? '1px solid var(--primary, #c9a063)'
           : '1px solid var(--border)',
         borderRadius: '14px',
         padding: '12px',
-        transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-        boxShadow: isHovered || isSelected ? 'var(--shadow)' : 'var(--shadow-sm)',
+        transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+        boxShadow: isSelected
+          ? '0 8px 24px rgba(201, 160, 99, 0.25)'
+          : isHovered
+          ? '0 6px 18px rgba(0, 0, 0, 0.1)'
+          : 'var(--shadow-sm)',
         cursor: 'pointer',
-        transform: isHovered ? 'translateY(-2px)' : 'none'
+        transform: isHovered || isSelected ? 'translateY(-2px)' : 'none',
+        position: 'relative'
       }}
     >
       {/* Thumbnail */}
@@ -54,6 +61,10 @@ export default function CompactPropertyCard({
         <img
           src={mainImage}
           alt={property.title}
+          loading="lazy"
+          decoding="async"
+          width="120"
+          height="100"
           style={{
             width: '100%',
             height: '100%',
@@ -66,7 +77,7 @@ export default function CompactPropertyCard({
             position: 'absolute',
             bottom: '6px',
             left: '6px',
-            backgroundColor: 'rgba(18, 24, 36, 0.75)',
+            backgroundColor: 'rgba(18, 24, 36, 0.8)',
             backdropFilter: 'blur(4px)',
             color: '#ffffff',
             fontSize: '9px',

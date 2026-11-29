@@ -261,9 +261,9 @@ export default function FilterBar({
           <select
             value={filters.propertyType || 'all'}
             onChange={(e) => onChangeFilter('propertyType', e.target.value)}
+            aria-label="Filter by property type"
             style={{
-              appearance: 'none',
-              padding: '10px 34px 10px 14px',
+              padding: '10px 36px 10px 14px',
               borderRadius: '10px',
               border: '1px solid var(--border)',
               backgroundColor: '#ffffff',
@@ -281,17 +281,6 @@ export default function FilterBar({
             <option value="commercial">Commercial</option>
             <option value="plot">Plot / Land</option>
           </select>
-          <ChevronDown
-            size={16}
-            style={{
-              position: 'absolute',
-              right: '12px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-muted)',
-              pointerEvents: 'none'
-            }}
-          />
         </div>
 
         {/* 3. Price Range Dual Slider Dropdown with Multi-Currency */}
@@ -315,7 +304,17 @@ export default function FilterBar({
             }}
           >
             <span>{buttonLabel}</span>
-            <ChevronDown size={16} style={{ color: 'var(--text-muted)', transform: isPriceOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+            <ChevronDown
+              size={16}
+              style={{
+                color: 'var(--text-muted)',
+                transform: isPriceOpen ? 'rotate(180deg)' : 'none',
+                transition: 'transform 0.2s ease',
+                flexShrink: 0,
+                display: 'inline-block',
+                verticalAlign: 'middle'
+              }}
+            />
           </button>
 
           {isPriceOpen && (
@@ -366,7 +365,15 @@ export default function FilterBar({
                     >
                       <span>{currencyInfo.flag}</span>
                       <span>{currencyInfo.code}</span>
-                      <ChevronDown size={12} />
+                      <ChevronDown
+                        size={12}
+                        style={{
+                          flexShrink: 0,
+                          transform: showCurrencyDropdown ? 'rotate(180deg)' : 'none',
+                          transition: 'transform 0.2s ease',
+                          display: 'inline-block'
+                        }}
+                      />
                     </button>
 
                     {showCurrencyDropdown && (

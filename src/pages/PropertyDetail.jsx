@@ -5,13 +5,14 @@ import {
   ArrowLeft, ChevronLeft, ChevronRight, X, CheckCircle2, User,
   Mail, Phone, Building, Sparkles, Shield, Waves, Car, Flame,
   Wind, Trees, Dumbbell, Compass, Check, AlertCircle, Grid, Send,
-  ArrowRight, Star, FileText
+  ArrowRight, Star, FileText, ExternalLink
 } from 'lucide-react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import PropertyCard from '../components/property/PropertyCard';
+import AgentProfileModal from '../components/agent/AgentProfileModal';
 import { MOCK_PROPERTIES } from '../data/mockProperties';
 import { isPropertyFavorited, toggleFavorite } from '../utils/favorites';
 import { getProperty } from '../api/properties.api';
@@ -43,16 +44,31 @@ function formatPriceCompact(price) {
 
 // Safe extraction of [lat, lng]
 function getCoords(property) {
-  if (property?.lat !== undefined && property?.lng !== undefined) {
+  if (property?.lat !== undefined && property?.lng !== undefined && !isNaN(Number(property.lat)) && !isNaN(Number(property.lng))) {
     return [Number(property.lat), Number(property.lng)];
   }
-  if (property?.location && Array.isArray(property.location.coordinates)) {
-    return [Number(property.location.coordinates[1]), Number(property.location.coordinates[0])];
+  if (property?.location && Array.isArray(property.location.coordinates) && property.location.coordinates.length >= 2) {
+    const lat = Number(property.location.coordinates[1]);
+    const lng = Number(property.location.coordinates[0]);
+    if (!isNaN(lat) && !isNaN(lng)) {
+      return [lat, lng];
+    }
   }
   return [34.0522, -118.2437]; // Fallback LA
 }
 
-// Custom Leaflet marker for single property map
+// Map center tracking component that smoothly repositions when coordinates load
+function MapRecenter({ coords }) {
+  const map = useMap();
+  useEffect(() => {
+    if (coords && !isNaN(coords[0]) && !isNaN(coords[1])) {
+      map.setView(coords, 14);
+    }
+  }, [coords, map]);
+  return null;
+}
+
+// Custom Leaflet marker for single property map - auto-width prevents clipped prices
 function createSingleMapMarkerIcon(displayPrice) {
   return L.divIcon({
     className: 'custom-single-marker-wrapper',
@@ -62,8 +78,8 @@ function createSingleMapMarkerIcon(displayPrice) {
         <span class="marker-text">${displayPrice}</span>
       </div>
     `,
-    iconSize: [84, 38],
-    iconAnchor: [42, 19],
+    iconSize: null, // Natural auto-width prevents cutting off multi-digit or INR prices
+    iconAnchor: [48, 18],
     popupAnchor: [0, -22]
   });
 }
@@ -174,6 +190,7 @@ export default function PropertyDetail() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [agent, setAgent] = useState(DEFAULT_AGENT);
+  const [showAgentModal, setShowAgentModal] = useState(false);
   const [similarProperties, setSimilarProperties] = useState([]);
   
   // Favorites State with initial value from localStorage
@@ -233,13 +250,29 @@ export default function PropertyDetail() {
   const fetchAgentAndSimilar = useCallback((currentProperty) => {
     // 1. Agent
     if (currentProperty.agent && typeof currentProperty.agent === 'object') {
-      setAgent({ ...DEFAULT_AGENT, ...currentProperty.agent });
+      const ag = currentProperty.agent;
+      const avatarImg = ag.photo || ag.avatar || DEFAULT_AGENT.avatar;
+      setAgent({
+        ...DEFAULT_AGENT,
+        ...ag,
+        avatar: avatarImg,
+        photo: avatarImg,
+        title: ag.agency || ag.title || DEFAULT_AGENT.title
+      });
     } else if (currentProperty.agent) {
       fetch(`/api/agents/${currentProperty.agent}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data && (data.data || data.agent)) {
-            setAgent({ ...DEFAULT_AGENT, ...(data.data || data.agent) });
+            const ag = data.data || data.agent;
+            const avatarImg = ag.photo || ag.avatar || DEFAULT_AGENT.avatar;
+            setAgent({
+              ...DEFAULT_AGENT,
+              ...ag,
+              avatar: avatarImg,
+              photo: avatarImg,
+              title: ag.agency || ag.title || DEFAULT_AGENT.title
+            });
           }
         })
         .catch(() => setAgent(DEFAULT_AGENT));
@@ -1028,30 +1061,102 @@ export default function PropertyDetail() {
               </div>
 
               <div style={{
-                height: '350px',
+                height: '380px',
                 width: '100%',
                 borderRadius: '20px',
                 overflow: 'hidden',
                 border: '1px solid var(--border)',
                 boxShadow: 'var(--shadow-sm)',
-                position: 'relative'
+                position: 'relative',
+                isolation: 'isolate',
+                zIndex: 0
               }}>
                 <MapContainer
                   center={coords}
                   zoom={14}
                   scrollWheelZoom={false}
-                  style={{ width: '100%', height: '100%', zIndex: 1 }}
+                  style={{ width: '100%', height: '100%', zIndex: 0 }}
                 >
                   <TileLayer
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                   />
+                  <MapRecenter coords={coords} />
 
                   <Marker position={coords} icon={createSingleMapMarkerIcon(formatPriceCompact(price))}>
-                    <Popup closeButton={true}>
-                      <div style={{ padding: '6px' }}>
-                        <strong style={{ fontSize: '13px' }}>{title}</strong>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>{address.street}</div>
+                    <Popup closeButton={true} className="custom-map-popup">
+                      <div style={{ width: '250px', padding: '0', display: 'flex', flexDirection: 'column' }}>
+                        <div style={{
+                          width: '100%',
+                          height: '130px',
+                          position: 'relative',
+                          overflow: 'hidden',
+                          backgroundColor: '#f1f5f9'
+                        }}>
+                          <img
+                            src={heroImage.startsWith('http') ? heroImage : heroImage.startsWith('/uploads') ? 'http://localhost:5001' + heroImage : heroImage}
+                            alt={title}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                          <div style={{
+                            position: 'absolute',
+                            bottom: '8px',
+                            left: '8px',
+                            backgroundColor: 'rgba(18, 24, 36, 0.85)',
+                            backdropFilter: 'blur(4px)',
+                            color: '#ffffff',
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            padding: '3px 8px',
+                            borderRadius: '4px',
+                            textTransform: 'uppercase'
+                          }}>
+                            For {type === 'sale' ? 'Sale' : 'Rent'}
+                          </div>
+                        </div>
+
+                        <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--primary, #c9a063)', letterSpacing: '-0.3px' }}>
+                            {formatCurrencyPrice(price, type)}
+                          </div>
+                          <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-dark, #0f172a)', lineHeight: '1.3', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {title}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--text-muted, #64748b)' }}>
+                            <MapPin size={13} style={{ color: 'var(--primary, #c9a063)', flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {address.street}, {address.city}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#475569', fontWeight: 600, borderTop: '1px solid var(--border, #e2e8f0)', paddingTop: '6px', marginTop: '2px' }}>
+                            <span>{bedrooms || 0} Beds</span>
+                            <span>{bathrooms || 0} Baths</span>
+                            <span>{areaSqft ? areaSqft.toLocaleString() : 0} sqft</span>
+                          </div>
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${coords[0]},${coords[1]}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              marginTop: '8px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '6px',
+                              backgroundColor: 'var(--dark, #121824)',
+                              color: '#ffffff',
+                              padding: '8px 12px',
+                              borderRadius: '6px',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                              boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+                            }}
+                          >
+                            <span>Open in Google Maps</span>
+                            <ExternalLink size={13} />
+                          </a>
+                        </div>
                       </div>
                     </Popup>
                   </Marker>
@@ -1078,9 +1183,24 @@ export default function PropertyDetail() {
               padding: '24px',
               boxShadow: 'var(--shadow-sm)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+              <div
+                onClick={() => setShowAgentModal(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '16px',
+                  marginBottom: '16px',
+                  cursor: 'pointer',
+                  padding: '6px',
+                  borderRadius: '12px',
+                  transition: 'background-color 0.2s'
+                }}
+                onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-offset, #f8fafc)'}
+                onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                title="Click to view full agent profile and listings"
+              >
                 <img
-                  src={agent.avatar}
+                  src={agent.photo || agent.avatar}
                   alt={agent.name}
                   style={{
                     width: '64px',
@@ -1091,8 +1211,9 @@ export default function PropertyDetail() {
                   }}
                 />
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-dark)', marginBottom: '2px' }}>
-                    {agent.name}
+                  <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-dark)', marginBottom: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span>{agent.name}</span>
+                    <span style={{ fontSize: '11px', color: 'var(--primary, #c9a063)', fontWeight: 600 }}>[View]</span>
                   </h3>
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '4px' }}>
                     {agent.title}
@@ -1103,6 +1224,32 @@ export default function PropertyDetail() {
                     <span style={{ color: 'var(--text-muted)' }}>({agent.reviewsCount || 40} reviews)</span>
                   </div>
                 </div>
+              </div>
+
+              <div style={{ marginBottom: '12px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowAgentModal(true)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    padding: '8px',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(201, 160, 99, 0.12)',
+                    color: 'var(--primary, #c9a063)',
+                    border: '1px solid rgba(201, 160, 99, 0.3)',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  <User size={13} />
+                  <span>View Agent Profile & Listings</span>
+                </button>
               </div>
 
               <div style={{
@@ -1635,6 +1782,15 @@ export default function PropertyDetail() {
         </div>
       )}
 
+      {/* Agent Profile Modal */}
+      {showAgentModal && (
+        <AgentProfileModal
+          initialAgent={agent}
+          agentId={agent._id || agent.id}
+          onClose={() => setShowAgentModal(false)}
+        />
+      )}
+
       {/* Embedded Dynamic CSS for Hover Effects & Responsive Layout */}
       <style>{`
         .gallery-hero:hover .gallery-img,
@@ -1659,20 +1815,27 @@ export default function PropertyDetail() {
         .custom-single-marker-wrapper {
           background: transparent !important;
           border: none !important;
+          width: auto !important;
+          height: auto !important;
+          display: flex !important;
+          justify-content: center !important;
+          align-items: center !important;
         }
         .single-property-marker {
           background-color: var(--dark, #121824);
           color: #ffffff;
-          padding: 8px 14px;
+          padding: 8px 16px;
           border-radius: 20px;
           font-weight: 700;
           font-size: 13px;
           display: flex;
           align-items: center;
-          gap: 6px;
+          gap: 8px;
           box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
           border: 2px solid #ffffff;
           white-space: nowrap;
+          width: max-content !important;
+          max-width: none !important;
         }
         .marker-dot {
           width: 8px;

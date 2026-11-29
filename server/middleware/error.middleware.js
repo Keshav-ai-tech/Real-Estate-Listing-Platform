@@ -2,12 +2,15 @@ const errorHandler = (err, req, res, next) => {
   let error = { ...err };
   error.message = err.message;
 
-  // Log to console for dev
-  console.error(err);
+  // Log error in non-production environments
+  if (process.env.NODE_ENV !== 'production') {
+    console.error(err);
+  }
 
-  // Mongoose bad ObjectId
+  // Mongoose bad ObjectId (sanitize value to prevent reflected XSS/injection)
   if (err.name === 'CastError') {
-    const message = `Resource not found with id of ${err.value}`;
+    const cleanId = String(err.value).replace(/[^a-zA-Z0-9_-]/g, '');
+    const message = `Resource not found with id of ${cleanId}`;
     error = { message, statusCode: 404 };
   }
 
@@ -23,9 +26,24 @@ const errorHandler = (err, req, res, next) => {
     error = { message, statusCode: 400 };
   }
 
-  res.status(error.statusCode || 500).json({
+  // JWT errors
+  if (err.name === 'JsonWebTokenError') {
+    error = { message: 'Invalid authentication token', statusCode: 401 };
+  }
+  if (err.name === 'TokenExpiredError') {
+    error = { message: 'Authentication token has expired', statusCode: 401 };
+  }
+
+  const statusCode = error.statusCode || 500;
+  // In production, prevent leaking internal server error details on 500 errors
+  let displayMessage = error.message || 'Server Error';
+  if (statusCode === 500 && process.env.NODE_ENV === 'production') {
+    displayMessage = 'Internal Server Error';
+  }
+
+  res.status(statusCode).json({
     success: false,
-    error: error.message || 'Server Error'
+    error: displayMessage
   });
 };
 

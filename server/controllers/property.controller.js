@@ -1,21 +1,32 @@
+const mongoose = require('mongoose');
 const Property = require('../models/Property');
 const Agent = require('../models/Agent');
+const User = require('../models/User');
+const Favorite = require('../models/Favorite');
+const Inquiry = require('../models/Inquiry');
 const APIFeatures = require('../utils/apiFeatures');
+const { propertyCache } = require('../utils/cache');
+
+// Helper to escape regex metacharacters and eliminate ReDoS vulnerabilities
+function escapeRegex(str) {
+  if (typeof str !== 'string') return '';
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 // @desc    Get all properties (with filtering, search, sorting, geo, pagination)
 // @route   GET /api/properties
 // @access  Public
 exports.getProperties = async (req, res, next) => {
   try {
-    // Map country query to nested address.country
-    if (req.query.country) {
-      req.query['address.country'] = { $regex: new RegExp(req.query.country, 'i') };
+    // Map country query to nested address.country with ReDoS defense
+    if (req.query.country && typeof req.query.country === 'string') {
+      req.query['address.country'] = { $regex: new RegExp(escapeRegex(req.query.country.trim()), 'i') };
       delete req.query.country;
     }
 
-    // Map city query to nested address.city
-    if (req.query.city) {
-      req.query['address.city'] = { $regex: new RegExp(req.query.city, 'i') };
+    // Map city query to nested address.city with ReDoS defense
+    if (req.query.city && typeof req.query.city === 'string') {
+      req.query['address.city'] = { $regex: new RegExp(escapeRegex(req.query.city.trim()), 'i') };
       delete req.query.city;
     }
 
@@ -41,6 +52,52 @@ exports.getProperties = async (req, res, next) => {
       req.query.bathrooms = { $gte: Number(b) };
     }
 
+    // If agent query passed, resolve string/email to ObjectId if needed
+    if (req.query.agent && !mongoose.Types.ObjectId.isValid(req.query.agent)) {
+      const safeAgentQuery = escapeRegex(String(req.query.agent).replace(/-/g, ' '));
+      const matchedAgent = await Agent.findOne({
+        $or: [
+          { email: String(req.query.agent).trim().toLowerCase() },
+          { name: new RegExp('^' + safeAgentQuery + '$', 'i') }
+        ]
+      });
+      if (matchedAgent) {
+        req.query.agent = matchedAgent._id;
+      }
+    }
+
+    // Option A: If not explicitly requesting all properties (e.g. from agent dashboard or admin moderation),
+    // hide listings from pending/rejected agents from public search
+    if (!req.query.includeUnapproved && !req.query.agent) {
+      const unapprovedAgents = await Agent.find({
+        status: { $in: ['pending', 'rejected', 'suspended'] }
+      }).select('_id');
+      if (unapprovedAgents.length > 0) {
+        const unapprovedIds = unapprovedAgents.map(a => a._id);
+        req.query.agent = { $nin: unapprovedIds };
+      }
+    } else if (req.query.includeUnapproved) {
+      delete req.query.includeUnapproved;
+    }
+
+    // In-Memory Read-Through Cache Check for Public Catalog Queries
+    const isPublicQuery = !req.headers.authorization && !req.cookies?.token && !req.query.includeUnapproved;
+    const cacheKey = isPublicQuery ? 'props:' + JSON.stringify(req.query) : null;
+
+    if (cacheKey) {
+      const cached = propertyCache.get(cacheKey);
+      if (cached) {
+        res.setHeader('X-Cache', 'HIT');
+        res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+        return res.status(200).json({
+          success: true,
+          count: cached.count,
+          total: cached.total,
+          data: cached.data
+        });
+      }
+    }
+
     // Determine if we need total count for pagination calculations
     const featuresForCount = new APIFeatures(Property.find(), req.query)
       .filter()
@@ -48,8 +105,8 @@ exports.getProperties = async (req, res, next) => {
       .geoFilter();
     const totalCount = await featuresForCount.query.countDocuments();
 
-    // Execute query with pagination and sorting
-    const features = new APIFeatures(Property.find().populate('agent'), req.query)
+    // Execute query with pagination, sorting, and .lean() for 3-5x faster deserialization
+    const features = new APIFeatures(Property.find().populate('agent').lean(), req.query)
       .filter()
       .search()
       .geoFilter()
@@ -57,6 +114,17 @@ exports.getProperties = async (req, res, next) => {
       .paginate();
       
     const properties = await features.query;
+
+    if (cacheKey) {
+      propertyCache.set(cacheKey, {
+        count: properties.length,
+        total: totalCount,
+        data: properties
+      });
+      res.setHeader('X-Cache', 'MISS');
+    }
+
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
 
     res.status(200).json({
       success: true,
@@ -74,7 +142,7 @@ exports.getProperties = async (req, res, next) => {
 // @access  Public
 exports.getProperty = async (req, res, next) => {
   try {
-    const property = await Property.findById(req.params.id).populate('agent');
+    const property = await Property.findById(req.params.id).populate('agent').lean();
 
     if (!property) {
       return res.status(404).json({
@@ -82,6 +150,8 @@ exports.getProperty = async (req, res, next) => {
         error: 'Property not found'
       });
     }
+
+    res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
 
     res.status(200).json({
       success: true,
@@ -197,6 +267,9 @@ exports.createProperty = async (req, res, next) => {
     agent.listings.push(property._id);
     await agent.save();
 
+    // Invalidate cached catalog queries
+    propertyCache.invalidatePattern(/^props:/);
+
     res.status(201).json({
       success: true,
       data: property
@@ -221,9 +294,10 @@ exports.updateProperty = async (req, res, next) => {
     }
 
     // Validate listing ownership (unless Admin)
+    let userAgent = null;
     if (req.user.role !== 'admin') {
-      const agent = await Agent.findOne({ email: req.user.email });
-      if (!agent || property.agent.toString() !== agent._id.toString()) {
+      userAgent = await Agent.findOne({ email: req.user.email });
+      if (!userAgent || property.agent.toString() !== userAgent._id.toString()) {
         return res.status(401).json({
           success: false,
           error: 'Not authorized to update this listing'
@@ -304,10 +378,28 @@ exports.updateProperty = async (req, res, next) => {
         : `/uploads/${brochureFile.filename}`;
     }
 
-    property = await Property.findByIdAndUpdate(req.params.id, req.body, {
+    // Mass Assignment Defense: Delete immutable and sensitive ownership fields
+    delete req.body.agent;
+    delete req.body._id;
+    delete req.body.createdAt;
+    delete req.body.__v;
+
+    // Only administrators are permitted to alter isFeatured or verification status
+    if (req.user.role !== 'admin') {
+      delete req.body.isFeatured;
+      delete req.body.status;
+    }
+
+    // Atomic Conditional Update: Bind update query to ownership filter to eliminate TOCTOU race conditions
+    const updateFilter = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, agent: userAgent._id };
+
+    property = await Property.findOneAndUpdate(updateFilter, req.body, {
       new: true,
       runValidators: true
     });
+
+    // Invalidate cached catalog queries
+    propertyCache.invalidatePattern(/^props:/);
 
     res.status(200).json({
       success: true,
@@ -353,9 +445,57 @@ exports.deleteProperty = async (req, res, next) => {
       await agent.save();
     }
 
+    // Cascade delete any favorites and inquiries linked to this property
+    await Favorite.deleteMany({ property: req.params.id });
+    await User.updateMany(
+      { favorites: req.params.id },
+      { $pull: { favorites: req.params.id } }
+    );
+    await Inquiry.deleteMany({ property: req.params.id });
+
+    // Invalidate cached catalog queries
+    propertyCache.invalidatePattern(/^props:/);
+
     res.status(200).json({
       success: true,
       data: {}
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Get current logged in agent's properties
+// @route   GET /api/properties/mine
+// @access  Private (Agent/Admin)
+exports.getMyProperties = async (req, res, next) => {
+  try {
+    let agent = await Agent.findOne({ email: req.user.email });
+    let properties = [];
+
+    if (agent) {
+      properties = await Property.find({
+        $or: [
+          { agent: agent._id },
+          { _id: { $in: agent.listings || [] } }
+        ]
+      }).sort('-createdAt').populate('agent');
+    }
+
+    // Fallback: search by user ID or user email
+    if (properties.length === 0) {
+      properties = await Property.find({
+        $or: [
+          { agent: req.user.id },
+          { 'agent.email': req.user.email }
+        ]
+      }).sort('-createdAt').populate('agent');
+    }
+
+    res.status(200).json({
+      success: true,
+      count: properties.length,
+      data: properties
     });
   } catch (err) {
     next(err);

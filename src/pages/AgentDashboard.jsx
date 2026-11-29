@@ -42,7 +42,12 @@ export default function AgentDashboard() {
     agency: 'Estate Luxury Group',
     bio: 'Dedicated real estate professional specializing in elite homes.',
     yearsOfExperience: 0,
-    photo: ''
+    photo: '',
+    website: '',
+    portfolio: '',
+    instagram: '',
+    twitter: '',
+    linkedin: ''
   });
 
   const [toast, setToast] = useState(null);
@@ -113,7 +118,12 @@ export default function AgentDashboard() {
             agency: profile.agency || 'Estate Luxury Group',
             bio: profile.bio || '',
             yearsOfExperience: profile.yearsOfExperience || 0,
-            photo: profile.photo || ''
+            photo: profile.photo || '',
+            website: profile.website || '',
+            portfolio: profile.portfolio || '',
+            instagram: profile.socialMedia?.instagram || '',
+            twitter: profile.socialMedia?.twitter || '',
+            linkedin: profile.socialMedia?.linkedin || ''
           });
           setPreviewUrl(profile.photo || '');
         }
@@ -121,15 +131,8 @@ export default function AgentDashboard() {
         console.warn('API error fetching profile, relying on defaults:', err);
       }
     } catch (err) {
-      console.warn('API error, relying on local mock simulation: ', err);
-      // Mock fallback: show mock listings that match L.A./N.Y.
-      // In local mode, just keep listings empty or seed from localStorage
-      const cached = localStorage.getItem('dashboard_properties');
-      if (cached) {
-        setProperties(JSON.parse(cached));
-      } else {
-        setProperties([]);
-      }
+      console.warn('API error fetching agent properties:', err);
+      setProperties([]);
     } finally {
       setLoading(false);
     }
@@ -273,6 +276,11 @@ export default function AgentDashboard() {
       data.append('agency', agentProfile.agency);
       data.append('bio', agentProfile.bio);
       data.append('yearsOfExperience', agentProfile.yearsOfExperience);
+      data.append('website', agentProfile.website || '');
+      data.append('portfolio', agentProfile.portfolio || '');
+      data.append('instagram', agentProfile.instagram || '');
+      data.append('twitter', agentProfile.twitter || '');
+      data.append('linkedin', agentProfile.linkedin || '');
 
       if (selectedFile) {
         data.append('photo', selectedFile);
@@ -539,7 +547,7 @@ export default function AgentDashboard() {
             ) : properties.length > 0 ? (
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
                 gap: '28px'
               }}>
                 {properties.map((property) => (
@@ -753,6 +761,93 @@ export default function AgentDashboard() {
                 />
               </div>
 
+              {/* Online Presence & Social Links */}
+              <div style={{
+                padding: '24px',
+                borderRadius: '16px',
+                backgroundColor: 'rgba(197, 160, 89, 0.06)',
+                border: '1px solid rgba(197, 160, 89, 0.25)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px'
+              }}>
+                <div>
+                  <h4 style={{ margin: '0 0 4px', fontSize: '16px', fontWeight: 700, color: 'var(--text-dark)' }}>
+                    Public Channels & Social Links
+                  </h4>
+                  <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
+                    Provide links to your official website, portfolio, and social media channels to be displayed on your agent profile.
+                  </p>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label htmlFor="agent-website" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Website</label>
+                    <input
+                      type="text"
+                      id="agent-website"
+                      name="website"
+                      placeholder="https://youragency.com"
+                      value={agentProfile.website || ''}
+                      onChange={handleAgentFieldChange}
+                      style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label htmlFor="agent-portfolio" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Portfolio</label>
+                    <input
+                      type="text"
+                      id="agent-portfolio"
+                      name="portfolio"
+                      placeholder="https://portfolio.com/me"
+                      value={agentProfile.portfolio || ''}
+                      onChange={handleAgentFieldChange}
+                      style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label htmlFor="agent-instagram" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Instagram</label>
+                    <input
+                      type="text"
+                      id="agent-instagram"
+                      name="instagram"
+                      placeholder="@username or URL"
+                      value={agentProfile.instagram || ''}
+                      onChange={handleAgentFieldChange}
+                      style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label htmlFor="agent-twitter" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>X (Twitter)</label>
+                    <input
+                      type="text"
+                      id="agent-twitter"
+                      name="twitter"
+                      placeholder="@username or URL"
+                      value={agentProfile.twitter || ''}
+                      onChange={handleAgentFieldChange}
+                      style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label htmlFor="agent-linkedin" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>LinkedIn</label>
+                    <input
+                      type="text"
+                      id="agent-linkedin"
+                      name="linkedin"
+                      placeholder="https://linkedin.com/in/username"
+                      value={agentProfile.linkedin || ''}
+                      onChange={handleAgentFieldChange}
+                      style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
               <button
                 type="submit"
                 disabled={loading}
@@ -881,7 +976,7 @@ export default function AgentDashboard() {
                         name="type" 
                         value={formData.type} 
                         onChange={handleInputChange}
-                        style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', height: '42px', backgroundColor: '#ffffff' }}
+                        style={{ padding: '10px 36px 10px 14px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', height: '42px', backgroundColor: '#ffffff' }}
                       >
                         <option value="sale">For Sale</option>
                         <option value="rent">For Rent</option>
@@ -929,7 +1024,7 @@ export default function AgentDashboard() {
                         name="propertyType" 
                         value={formData.propertyType} 
                         onChange={handleInputChange}
-                        style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px', outline: 'none', height: '42px', backgroundColor: '#ffffff' }}
+                        style={{ padding: '10px 32px 10px 10px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px', outline: 'none', height: '42px', backgroundColor: '#ffffff' }}
                       >
                         <option value="apartment">Apartment</option>
                         <option value="house">House</option>

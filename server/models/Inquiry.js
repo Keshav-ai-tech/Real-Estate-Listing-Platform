@@ -4,11 +4,22 @@ const inquirySchema = new mongoose.Schema({
   property: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Property',
-    required: true
+    required: false,
+    default: null
+  },
+  inquiryType: {
+    type: String,
+    enum: ['property', 'general', 'newsletter'],
+    default: 'property'
+  },
+  subject: {
+    type: String,
+    default: 'General Inquiry'
   },
   name: {
     type: String,
-    required: [true, 'Please add your name']
+    default: 'Private Client Subscriber',
+    trim: true
   },
   email: {
     type: String,
@@ -16,19 +27,21 @@ const inquirySchema = new mongoose.Schema({
     match: [
       /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/,
       'Please add a valid email'
-    ]
+    ],
+    trim: true,
+    lowercase: true
   },
   phone: {
     type: String,
-    required: [true, 'Please add your phone number']
+    default: ''
   },
   message: {
     type: String,
-    required: [true, 'Please add a message']
+    default: 'Subscribed to Curated Luxury Market Intelligence VIP Newsletter / Private Client Registry.'
   },
   status: {
     type: String,
-    enum: ['new', 'contacted', 'closed'],
+    enum: ['new', 'contacted', 'resolved', 'closed'],
     default: 'new'
   }
 }, {
