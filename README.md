@@ -24,9 +24,18 @@
 ## 🎬 Platform Overview Video
 
 <div align="center">
-  <video src="brag.mp4" controls width="100%" style="max-width: 850px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
+  <video src="https://github.com/Keshav-ai-tech/Real-Estate-Listing-Platform/raw/main/brag.mp4" controls width="100%" poster="brag.jpg" style="max-width: 850px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
+    <source src="https://github.com/Keshav-ai-tech/Real-Estate-Listing-Platform/raw/main/brag.mp4" type="video/mp4">
     <source src="brag.mp4" type="video/mp4">
+    Your browser does not support the video tag.
   </video>
+  <br/>
+  <a href="https://github.com/Keshav-ai-tech/Real-Estate-Listing-Platform/raw/main/brag.mp4">
+    <img src="brag.jpg" alt="Click to Watch ESTATE Platform Overview Video" width="100%" style="max-width: 850px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);" />
+  </a>
+  <p>
+    <em>▶ <strong><a href="https://github.com/Keshav-ai-tech/Real-Estate-Listing-Platform/raw/main/brag.mp4">Click here to watch or stream the video (MP4)</a></strong></em>
+  </p>
 </div>
 
 ---
@@ -145,21 +154,16 @@ cd ..
 ```
 
 ### 3. Environment Setup
-Create a `.env` file in the `server/` directory:
-```env
-PORT=5001
-NODE_ENV=development
-MONGO_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/realestate?retryWrites=true&w=majority
-JWT_SECRET=your_super_secret_jwt_key_here_min_32_chars
-JWT_EXPIRES_IN=7d
-```
+Configure your environment variables in a private `.env` file located in `server/` (e.g., database connection string `MONGO_URI`, authentication secret `JWT_SECRET`, token expiry `JWT_EXPIRES_IN`, and application port `PORT`).
+
+> [!NOTE]
+> For security, privacy, and discretion, credentials, keys, and private configuration values are kept confidential and are never committed to public repositories.
 
 ### 4. Seed Sample Data (Optional)
-Populate your database with curated luxury residences and verified demo agents:
+Populate your database with curated luxury residences and accredited demo brokers:
 ```bash
 node server/seed.js
 ```
-> **Default Admin Account**: `admin@estate.com` / `admin@123`
 
 ### 5. Launch the Platform
 Start both the backend server and frontend client:
