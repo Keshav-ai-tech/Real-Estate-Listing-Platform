@@ -34,7 +34,7 @@
     <img src="brag.jpg" alt="Click to Watch ESTATE Platform Overview Video" width="100%" style="max-width: 850px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);" />
   </a>
   <p>
-    <em>▶ <strong><a href="https://github.com/Keshav-ai-tech/Real-Estate-Listing-Platform/blob/main/brag.mp4">Click to play video on GitHub Player (No Download)</a></strong> • <strong><a href="https://real-estate-listing-platform-five.vercel.app/brag.mp4" target="_blank">Watch on Web</a></strong></em>
+    <em>▶ <strong><a href="https://github.com/Keshav-ai-tech/Real-Estate-Listing-Platform/blob/main/brag.mp4">Click to play video on GitHub Player</a></strong> • <strong><a href="https://real-estate-listing-platform-five.vercel.app/brag.mp4" target="_blank">Watch on Web</a></strong></em>
   </p>
 </div>
 
