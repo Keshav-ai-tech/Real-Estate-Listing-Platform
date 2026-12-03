@@ -2,6 +2,12 @@ const User = require('../models/User');
 const Agent = require('../models/Agent');
 const Property = require('../models/Property');
 const { sanitizeSocialPayload } = require('../utils/socialValidator');
+const {
+  isAdminAccountLocked,
+  getLockoutRetryAfterSeconds,
+  recordFailedAdminLogin,
+  clearAdminLoginFailures
+} = require('../utils/adminLockout');
 
 // @desc    Register user
 // @route   POST /api/auth/register
@@ -187,13 +193,48 @@ exports.login = async (req, res, next) => {
       });
     }
 
+    // Enforce 24-hour lockout if administrator account already exceeded 5 failed attempts
+    if (user.role === 'admin' && isAdminAccountLocked(user)) {
+      const retryAfter = getLockoutRetryAfterSeconds(user.lockUntil);
+      res.setHeader('Retry-After', String(retryAfter));
+      return res.status(429).json({
+        success: false,
+        error: 'Too many failed administrator login attempts. Account is locked for 24 hours. Please try again after 1 day.'
+      });
+    }
+
     // Check if password matches
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
+      if (user.role === 'admin') {
+        const lockState = await recordFailedAdminLogin(User, user);
+        if (lockState.locked) {
+          const retryAfter = getLockoutRetryAfterSeconds(lockState.lockUntil);
+          res.setHeader('Retry-After', String(retryAfter));
+          return res.status(429).json({
+            success: false,
+            error: 'Too many failed administrator login attempts (5 incorrect attempts). Account locked for 24 hours.'
+          });
+        }
+      }
       return res.status(401).json({
         success: false,
         error: 'Invalid credentials'
       });
+    }
+
+    // Re-verify lock state after bcrypt comparison to prevent concurrent login race conditions
+    if (user.role === 'admin') {
+      const latestAdminState = await User.findById(user._id).select('role failedLoginAttempts lockUntil');
+      if (isAdminAccountLocked(latestAdminState)) {
+        const retryAfter = getLockoutRetryAfterSeconds(latestAdminState.lockUntil);
+        res.setHeader('Retry-After', String(retryAfter));
+        return res.status(429).json({
+          success: false,
+          error: 'Too many failed administrator login attempts. Account is locked for 24 hours. Please try again after 1 day.'
+        });
+      }
+      await clearAdminLoginFailures(User, latestAdminState || user);
     }
 
     let agentData = null;

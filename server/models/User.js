@@ -102,6 +102,15 @@ const userSchema = new mongoose.Schema({
   passwordChangedAt: {
     type: Date
   },
+  // Administrator brute-force lockout tracking (5 failed attempts -> 24-hour lockout)
+  failedLoginAttempts: {
+    type: Number,
+    default: 0
+  },
+  lockUntil: {
+    type: Date,
+    default: null
+  },
   // In the PRD: Favorites are also managed in a separate compound index collection (Favorite.js) 
   // but User can maintain a list of references. We will support both to ensure safety.
   favorites: [
