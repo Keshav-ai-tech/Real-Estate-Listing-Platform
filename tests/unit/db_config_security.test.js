@@ -25,6 +25,16 @@ describe('Database Config Secret Hygiene - Unit Tests (TDD)', () => {
       /DEFAULT_MONGO_URI/,
       'db.js must not define a hardcoded DEFAULT_MONGO_URI fallback'
     );
+    assert.doesNotMatch(
+      content,
+      /admin@123|admin@estate\.com/i,
+      'db.js must not hardcode default administrator credentials'
+    );
+    assert.doesNotMatch(
+      content,
+      /password:\s*['"][^'"]+['"]/,
+      'db.js must not contain hardcoded password literals'
+    );
   });
 
   test('connectDB should throw a clear error when MONGO_URI is missing', async () => {

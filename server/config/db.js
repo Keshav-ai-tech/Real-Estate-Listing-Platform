@@ -2,23 +2,25 @@ const mongoose = require('mongoose');
 
 let isConnecting = null;
 
-// Ensure default administrator account exists with admin@estate.com / admin@123
+// Optional environment-driven admin bootstrap (never hardcode credentials in source)
 async function ensureAdminAccountExists() {
+  const adminEmail = process.env.ADMIN_SEED_EMAIL;
+  const adminPassword = process.env.ADMIN_SEED_PASSWORD;
+  if (!adminEmail || !adminPassword) {
+    return;
+  }
+
   try {
     const User = require('../models/User');
-    const existingAdmin = await User.findOne({ email: 'admin@estate.com' });
+    const existingAdmin = await User.findOne({ email: adminEmail.trim().toLowerCase() });
     if (!existingAdmin) {
       await User.create({
         name: 'Estate Administrator',
-        email: 'admin@estate.com',
-        password: 'admin@123',
-        role: 'admin',
-        phone: '+1 (212) 555-0199',
-        country: 'United States',
-        state: 'New York',
-        city: 'New York'
+        email: adminEmail.trim().toLowerCase(),
+        password: adminPassword,
+        role: 'admin'
       });
-      console.log('Default administrator account initialized: admin@estate.com / admin@123');
+      console.log('Administrator account initialized from environment configuration.');
     }
   } catch (err) {
     console.warn('Admin account check warning:', err.message);
