@@ -1,7 +1,5 @@
 const mongoose = require('mongoose');
 
-const DEFAULT_MONGO_URI = 'mongodb+srv://alanbaker958_db_user:uTAyqFJkr5AEN8rW@cluster0.1k1bnti.mongodb.net/estate-platform?retryWrites=true&w=majority&appName=Cluster0';
-
 let isConnecting = null;
 
 // Ensure default administrator account exists with admin@estate.com / admin@123
@@ -38,7 +36,10 @@ const connectDB = async () => {
     return isConnecting;
   }
 
-  const uri = process.env.MONGO_URI || DEFAULT_MONGO_URI;
+  const uri = process.env.MONGO_URI;
+  if (!uri) {
+    throw new Error('MONGO_URI environment variable is not defined. Please set it in server/.env or your deployment environment variables.');
+  }
 
   try {
     isConnecting = mongoose.connect(uri, {
